@@ -31,7 +31,7 @@
 
 [访问北页项目主页](https://chenzhiyong1994.github.io/BeiyeMD/?lang=zh)，查看工作区截图、功能介绍，以及 Windows、Apple 芯片 Mac 和 Intel Mac 的下载入口。主页默认简体中文，可切换 English 并记住选择，手机上也可浏览完整截图和安装说明。
 
-主页由 **GitHub Pages** 托管，源文件位于 `docs/index.html`、`docs/home.css` 和 `docs/home.js`。更新 `main` 分支的 `docs/` 后，[主页部署工作流](.github/workflows/pages.yml) 会自动发布；也可在 Actions 中手动运行 **Deploy project website**。仓库 Settings → Pages 的 Source 应选择 **GitHub Actions**。本地可运行 `python -m http.server 4173 --bind 127.0.0.1 --directory docs` 后访问 `http://127.0.0.1:4173`；发布新版时同步更新主页的版本号、安装包链接和校验文件链接。
+主页由 **GitHub Pages** 托管，源文件位于 `docs/index.html`、`docs/home.css` 和 `docs/home.js`。这是直接维护的纯静态站，部署工作流直接上传 `docs/`，无需网站构建步骤；常规主页修改保持此部署方式，不将该目录改作应用构建输出目录。更新 `main` 分支的 `docs/` 后，[主页部署工作流](.github/workflows/pages.yml) 会自动发布；也可在 Actions 中手动运行 **Deploy project website**。仓库 Settings → Pages 的 Source 应选择 **GitHub Actions**。本地可运行 `python -m http.server 4173 --bind 127.0.0.1 --directory docs` 后访问 `http://127.0.0.1:4173`；发布新版时同步更新主页的版本号、安装包链接和校验文件链接。
 
 ## 1.1.4 · 记住每份文档的阅读位置
 
@@ -130,7 +130,15 @@ npm run build
 npm run check:find-replace-ui
 ```
 
-界面回归检查涵盖查找定位、多文档位置恢复、预览 / 源码切换、新建、关闭、保存和语言切换。
+`npm test` 运行 `tests/` 下的自动化测试；`check:workspace-ui` 通过读取源码检查工作区结构，不启动应用。`check:find-replace-ui` 会启动 Electron，需要先完成 `npm run build`，并在可运行桌面应用的环境中执行；它使用临时用户数据目录，涵盖查找定位、多文档位置恢复、预览 / 源码切换、新建、关闭、保存和语言切换。
+
+`legal:notices` 会重新生成两份第三方声明文件；依赖变更后需运行并核对生成差异。按改动范围选择验证的入口见 [AGENTS.md](AGENTS.md#最小验证)。
+
+## 打包与发布
+
+本地打包使用 `npm run dist`；指定平台时，在 Windows 上运行 `npm run dist:win` 生成 x64 安装器，在 macOS 上运行 `npm run dist:mac` 生成 arm64 和 x64 DMG，也可使用 `dist:mac:arm64` 或 `dist:mac:x64` 只构建一种架构。产物输出到 `release/`。这些脚本已依次包含 `legal:notices`、应用构建和打包，无需另行重复前置命令；具体配置见 [package.json](package.json) 和 [electron-builder.yml](electron-builder.yml)。
+
+[Release 工作流](.github/workflows/release.yml) 先运行测试、工作区源码检查、第三方声明生成、类型检查与构建，再在对应系统上打包并检查产物。推送 `v*` 标签会触发该流程，标签对应的发行说明需位于 `docs/releases/<标签名>.md`；双平台构建成功后，工作流生成 `SHA256SUMS.txt` 并发布安装包及校验文件。在 Actions 中针对分支手动运行 **Release** 只生成构建产物；创建 GitHub Release 的任务仅在 `refs/tags/v*` 上执行。
 
 ## 项目边界
 
@@ -138,7 +146,7 @@ npm run check:find-replace-ui
 
 ## 参与贡献
 
-欢迎提交 Issue 和边界清晰的 Pull Request。请说明要改善的用户工作流，保持不同平台上的行为一致，并在提交前运行上方验证命令。
+欢迎提交 Issue 和边界清晰的 Pull Request。请说明要改善的用户工作流，保持不同平台上的行为一致，并在提交前按 [AGENTS.md](AGENTS.md#最小验证) 完成改动范围对应的验证。
 
 ## 许可与致谢
 

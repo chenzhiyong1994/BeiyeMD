@@ -31,7 +31,7 @@ BeiyeMD helps you read and edit Markdown with less waiting and less clutter. Ope
 
 [Visit the BeiyeMD website](https://chenzhiyong1994.github.io/BeiyeMD/?lang=en) for workspace screenshots, features, and downloads for Windows, Apple silicon Macs, and Intel Macs. The site defaults to Simplified Chinese, supports switching to English, and remembers your choice. Full screenshots and installation guidance are also available on mobile.
 
-The site is hosted on **GitHub Pages**, with its source in `docs/index.html`, `docs/home.css`, and `docs/home.js`. Changes to `docs/` on `main` are published by the [website deployment workflow](.github/workflows/pages.yml); **Deploy project website** can also be run manually from Actions. Set Settings → Pages → Source to **GitHub Actions**. To preview locally, run `python -m http.server 4173 --bind 127.0.0.1 --directory docs` and open `http://127.0.0.1:4173`. When publishing a new app version, update the site's version labels, installer links, and checksum link together.
+The site is hosted on **GitHub Pages**, with its source in `docs/index.html`, `docs/home.css`, and `docs/home.js`. These static files are maintained directly: the deployment workflow uploads `docs/` without a website build step. Routine website changes should preserve this setup and keep the directory separate from application build output. Changes to `docs/` on `main` are published by the [website deployment workflow](.github/workflows/pages.yml); **Deploy project website** can also be run manually from Actions. Set Settings → Pages → Source to **GitHub Actions**. To preview locally, run `python -m http.server 4173 --bind 127.0.0.1 --directory docs` and open `http://127.0.0.1:4173`. When publishing a new app version, update the site's version labels, installer links, and checksum link together.
 
 ## Version 1.1.4 · Remember each document's reading position
 
@@ -130,7 +130,15 @@ npm run build
 npm run check:find-replace-ui
 ```
 
-The UI regression check covers find navigation, per-document positions, Preview / Source switching, new and closed documents, saving, and languages.
+`npm test` runs the automated tests in `tests/`; `check:workspace-ui` reads source files to check the workspace structure without launching the app. `check:find-replace-ui` launches Electron, so run `npm run build` first and use an environment that can run desktop applications. It uses a temporary user data directory and covers find navigation, per-document positions, Preview / Source switching, new and closed documents, saving, and languages.
+
+`legal:notices` regenerates both third-party notice files; run it after dependency changes and review the resulting diff. See [AGENTS.md](AGENTS.md#最小验证) for checks applicable to the scope of a change.
+
+## Packaging and releases
+
+Use `npm run dist` to package for the current platform. For explicit targets, run `npm run dist:win` on Windows for the x64 installer, or `npm run dist:mac` on macOS for both arm64 and x64 DMGs. Use `dist:mac:arm64` or `dist:mac:x64` to build just one Mac architecture. Output goes to `release/`. These scripts already run `legal:notices`, build the app, and package it in order, so those prerequisite commands do not need to be repeated. See [package.json](package.json) and [electron-builder.yml](electron-builder.yml) for the configuration.
+
+The [Release workflow](.github/workflows/release.yml) runs tests, workspace source checks, notice generation, type checks, and a build before packaging and checking artifacts on their respective operating systems. Pushing a `v*` tag triggers the workflow; its release notes must be in `docs/releases/<tag>.md`. After both platforms build successfully, the workflow generates `SHA256SUMS.txt` and publishes the installers and checksum file. Manually running **Release** against a branch in Actions produces build artifacts only; the GitHub Release job runs only on `refs/tags/v*`.
 
 ## Project scope
 
@@ -138,7 +146,7 @@ BeiyeMD is intentionally a local desktop editor. Accounts, cloud sync, collabora
 
 ## Contributing
 
-Issues and focused pull requests are welcome. Please describe the user workflow being improved, keep platform behavior consistent, and run the validation commands above before submitting a change.
+Issues and focused pull requests are welcome. Please describe the user workflow being improved, keep platform behavior consistent, and complete the checks applicable to your change as defined in [AGENTS.md](AGENTS.md#最小验证) before submitting it.
 
 ## License and acknowledgements
 
