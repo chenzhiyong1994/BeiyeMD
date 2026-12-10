@@ -18,9 +18,10 @@
 
 ## 任务路由
 
-- 窗口、文档集合、文件 I/O、菜单和监听：`src/main/index.ts`
-- 安全 IPC 契约：`src/preload/index.ts`
-- 多文档界面、语言与模式切换：`src/renderer/main.ts`
+- 窗口创建、菜单与 IPC 注册见 [主进程入口](src/main/index.ts)。窗口内文档集合见 [WindowWorkspace](src/main/electron/window-workspace.ts)，单文档状态见 [DocumentSession](src/main/application/document-session.ts)。
+- 文件读写、资源、设置和外部变更监听见 [基础设施](src/main/infrastructure/)。
+- 安全 IPC 同时核对 [共享契约](src/shared/contracts.ts)、[预加载桥接](src/preload/index.ts)和主进程处理器。
+- 渲染入口 `src/renderer/main.ts` 只负责启动。多文档和模式切换从 [工作区控制器](src/renderer/workspace-controller.ts) 进入，同目录的 `workspace-model.ts`、`workspace-view.ts`、`workspace-copy.ts` 分别维护模型、视图和文案。
 - Milkdown 编辑器能力：`src/renderer/editor/`
 - 布局和内置主题：`src/renderer/themes/`
 - 打包身份与平台配置：`electron-builder.yml`
