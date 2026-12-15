@@ -55,7 +55,8 @@ export class FindReplaceEngine {
       const end = start + match[0].length
       const completeWord = !this.wholeWord || (!wordCharacter.test(text[start - 1] ?? '') && !wordCharacter.test(text[end] ?? ''))
       if (completeWord) matches.push({ start, end, value: match[0], replacement: this.expandReplacement(match) })
-      if (match[0].length === 0) expression.lastIndex += 1
+      // With the u flag, starting on a low surrogate can match the same code point again.
+      if (end === start) expression.lastIndex += (text.codePointAt(start) ?? 0) > 0xffff ? 2 : 1
     }
     return matches
   }
@@ -65,9 +66,13 @@ export class FindReplaceEngine {
   }
 
   replaceEvery(text: string): string {
-    const matches = this.locate(text)
-    for (let index = matches.length - 1; index >= 0; index -= 1) text = this.replaceOne(text, matches[index])
-    return text
+    const fragments: string[] = []
+    let cursor = 0
+    for (const match of this.locate(text)) {
+      fragments.push(text.slice(cursor, match.start), match.replacement)
+      cursor = match.end
+    }
+    return fragments.join('') + text.slice(cursor)
   }
 
   private expandReplacement(match: RegExpExecArray): string {

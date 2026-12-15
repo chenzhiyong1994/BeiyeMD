@@ -1,0 +1,12 @@
+.source-workbench.virtual-source { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.virtual-source > :not(#long-source) { display:none!important; }
+#long-source { height:100%; min-width:0; min-height:0; outline:none; color:var(--text); background:var(--paper); }
+#long-source .cm-scroller { font:14px/1.55 "Cascadia Code","SFMono-Regular",Consolas,monospace; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent; }
+#long-source .cm-content { padding:42px 0 120px; caret-color:var(--text); }
+#long-source .cm-content ::selection { background:var(--selection); }
+#long-source .cm-line { padding:0 clamp(34px,5vw,84px) 0 22px; }
+#long-source .cm-gutters { background:var(--paper); color:var(--muted); border-right:1px solid var(--line); }
+#long-source .cm-lineNumbers .cm-gutterElement { min-width:53px; padding:0 10px 0 5px; font-size:12px; font-variant-numeric:tabular-nums; }
+#long-source .source-search-match, #long-source .source-search-match-current { color:inherit; }
+body.typewriter #long-source .cm-content { padding-bottom:52vh; }
+body.reader-locked #long-source .cm-content { caret-color:transparent; }

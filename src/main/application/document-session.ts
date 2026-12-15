@@ -10,6 +10,10 @@ export interface SessionDocument {
   dirty: boolean
   readOnly: boolean
   externalChangePending: boolean
+  missing: boolean
+  revision: number
+  awaitingDraft: boolean
+  pinned?: boolean
 }
 
 export interface OpenFileInput {
@@ -51,6 +55,9 @@ export class DocumentSession {
       savedContent: '',
       dirty: content.length > 0,
       readOnly: false,
+      revision: 0,
+      awaitingDraft: false,
+      missing: false,
       externalChangePending: false
     }
     this.documents.push(document)
@@ -80,11 +87,12 @@ export class DocumentSession {
     if (files.length === 0) return
     this.removeEmptyPlaceholder()
 
+    const byPath = new Map(this.documents.flatMap((document) =>
+      document.path ? [[this.options.canonicalizePath(document.path), document] as const] : []
+    ))
     for (const file of files) {
       const canonicalPath = this.options.canonicalizePath(file.path)
-      const existing = this.documents.find((document) =>
-        document.path !== null && this.options.canonicalizePath(document.path) === canonicalPath
-      )
+      const existing = byPath.get(canonicalPath)
       if (existing) {
         this.activeDocumentId = existing.id
         continue
@@ -98,8 +106,12 @@ export class DocumentSession {
         savedContent: file.content,
         dirty: false,
         readOnly: false,
+        revision: 0,
+        awaitingDraft: false,
+        missing: false,
         externalChangePending: false
       }
+      byPath.set(canonicalPath, document)
       this.documents.push(document)
       this.activeDocumentId = document.id
     }
@@ -113,11 +125,47 @@ export class DocumentSession {
     return true
   }
 
-  updateDraft(documentId: string, content: string, dirty?: boolean): boolean {
+  pin(documentId: string, pinned: boolean): boolean {
+    const document = this.find(documentId)
+    if (!document || typeof pinned !== 'boolean') return false
+    if (Boolean(document.pinned) === pinned) return true
+    this.documents.splice(this.documents.indexOf(document), 1)
+    document.pinned = pinned
+    const boundary = this.documents.findIndex((item) => !item.pinned)
+    this.documents.splice(boundary < 0 ? this.documents.length : boundary, 0, document)
+    return true
+  }
+
+  move(documentId: string, beforeId: string | null): boolean {
+    const document = this.find(documentId)
+    if (!document) return false
+    if (documentId === beforeId) return true
+    const before = beforeId === null ? undefined : this.find(beforeId)
+    if (beforeId !== null && (!before || Boolean(document.pinned) !== Boolean(before.pinned))) return false
+    this.documents.splice(this.documents.indexOf(document), 1)
+    const next = before ?? (document.pinned ? this.documents.find((item) => !item.pinned) : undefined)
+    this.documents.splice(next ? this.documents.indexOf(next) : this.documents.length, 0, document)
+    return true
+  }
+
+  markDirty(documentId: string): boolean {
+    const document = this.find(documentId)
+    if (!document || document.readOnly) return false
+    document.revision++
+    document.dirty = true
+    document.awaitingDraft = true
+    return true
+  }
+
+  updateDraft(documentId: string, content: string, _dirty?: boolean): boolean {
     const document = this.find(documentId)
     if (!document || document.readOnly) return false
     const contentChanged = !markdownContentsEqual(content, document.savedContent)
-    document.dirty = dirty === false ? false : contentChanged
+    if (content !== document.content || document.awaitingDraft) document.revision++
+    document.awaitingDraft = false
+    // A saved notification may cross an edit in flight. The renderer's dirty
+    // flag is relative to its last acknowledged baseline, not necessarily ours.
+    document.dirty = contentChanged
     document.content = document.dirty ? content : document.savedContent
     return true
   }
@@ -155,21 +203,34 @@ export class DocumentSession {
     return true
   }
 
-  markSaved(documentId: string, path: string, content: string): boolean {
+  markSaved(documentId: string, path: string, content: string, revision?: number): boolean {
     const document = this.find(documentId)
     if (!document || document.readOnly) return false
     document.path = path
     document.name = fileName(path)
-    document.content = content
     document.savedContent = content
-    document.dirty = false
+    if (revision === undefined || revision === document.revision) {
+      document.content = content
+      document.awaitingDraft = false
+    }
+    document.dirty = document.awaitingDraft || !markdownContentsEqual(document.content, content)
+    document.missing = false
     document.externalChangePending = false
     return true
   }
 
-  applyExternalChange(documentId: string, content: string): ExternalChangeResult {
+  applyExternalChange(documentId: string, content: string | null): ExternalChangeResult {
     const document = this.find(documentId)
     if (!document) return 'missing'
+    document.missing = content === null
+    if (content === null) {
+      document.externalChangePending = true
+      return 'missing'
+    }
+    if (content === document.savedContent) {
+      document.externalChangePending = false
+      return document.dirty ? 'deferred' : 'applied'
+    }
     if (document.dirty) {
       document.externalChangePending = true
       return 'deferred'
@@ -188,7 +249,7 @@ export class DocumentSession {
   private removeEmptyPlaceholder(): void {
     if (this.documents.length !== 1) return
     const [document] = this.documents
-    if (document.path === null && document.content.length === 0 && !document.dirty) {
+    if (document.path === null && document.content.length === 0 && !document.dirty && !document.pinned) {
       this.documents.splice(0, 1)
       this.activeDocumentId = null
     }

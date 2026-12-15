@@ -1,0 +1,142 @@
+.writing-bar, .writing-menu, .writing-dialog {
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.writing-bar, .writing-menu {
+  position: fixed;
+  z-index: 67;
+  display: flex;
+  gap: 3px;
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.writing-bar { flex-wrap: wrap; }
+.writing-menu { flex-direction: column; width: 248px; }
+.writing-menu[data-mode="insert"] { max-height: min(420px, 55vh) !important; }
+.writing-menu[data-mode="paste"] { width: 292px; }
+.writing-bar button, .writing-menu button, .writing-dialog button, .code-controls button, .code-controls select {
+  border-radius: 7px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.writing-bar button {
+  min-width: 32px;
+  height: 32px;
+  font: 600 14px/1 "Segoe UI", sans-serif;
+  padding: 5px;
+}
+.writing-bar [data-format="strong"] { font-weight: 900; }
+.writing-bar [data-format="emphasis"] { font: italic 700 18px/1 Georgia, serif; }
+.writing-bar [data-format="strike_through"] { text-decoration: line-through; }
+.writing-bar [data-format="highlight"] { text-decoration: underline 3px #eab542; text-underline-offset: 2px; }
+.writing-bar [data-format="link"] { font-size: 18px; }
+.writing-bar [data-format="inlineCode"] { font: 600 12px/1 monospace; }
+.writing-bar [data-format="clear"] { border-left: 1px solid var(--line); }
+.writing-bar button:hover, .writing-dialog button:hover, .code-controls button:hover,
+.code-controls select:hover:not(:disabled) { background: var(--surface); }
+.writing-menu button {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  text-align: left;
+}
+.writing-menu button span { text-align: center; width: 24px; color: var(--muted); font-weight: 680; }
+.writing-menu button kbd { margin-inline-start: auto; font: 11px "Segoe UI", sans-serif; color: var(--muted); }
+.writing-menu button.active, .writing-bar button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.writing-menu button.active span { color: var(--accent-ink); }
+.writing-menu footer { padding: 7px 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.writing-dialog { padding: 20px; width: min(410px, 92vw); }
+.writing-dialog::backdrop { background: rgb(0 0 0 / 26%); }
+.writing-dialog label { display: grid; gap: 10px; font-weight: 650; }
+.writing-dialog input {
+  width: 100%; min-width: 0; padding: 9px 11px; font: 14px/1.5 "Segoe UI", sans-serif;
+  border: 1px solid var(--line-strong); border-radius: 7px; background: var(--paper);
+}
+.writing-dialog form > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.writing-dialog button[type="submit"] { background: var(--accent-ink); color: var(--paper); }
+.writing-dialog button[type="submit"]:hover { filter: brightness(1.08); }
+#editor .ProseMirror .code-block {
+  color: var(--text);
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+  margin: 1em 0;
+  --syntax-keyword: #9f3155;
+  --syntax-string: #126a48;
+  --syntax-number: #1361a4;
+  --syntax-name: #7340a3;
+}
+#editor .ProseMirror .code-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  font: 600 12px/1.4 "Segoe UI", sans-serif;
+  user-select: none;
+}
+#editor .code-controls select { min-width: 0; max-width: 65%; font: inherit; }
+#editor .code-controls option { background: var(--surface-raised); color: var(--text); }
+#editor .code-controls button { color: var(--accent-ink); font: inherit; }
+#editor .code-controls select:disabled { cursor: default; opacity: 1; }
+#editor .ProseMirror .code-block pre { margin: 0; border: none; border-radius: 0; tab-size: 2; }
+:is(.theme-dark, .theme-graphite) #editor .ProseMirror .code-block {
+  --syntax-keyword: #ffa4c5;
+  --syntax-string: #97d9b2;
+  --syntax-number: #88caff;
+  --syntax-name: #dcb3ff;
+}
+.code-block .syntax-keyword { color: var(--syntax-keyword); }
+.code-block .syntax-string { color: var(--syntax-string); }
+.code-block .syntax-name { color: var(--syntax-name); }
+.code-block .syntax-number { color: var(--syntax-number); }
+.code-block .syntax-comment { color: var(--muted); font-style: italic; }
+@media (prefers-reduced-motion: no-preference) {
+  .writing-bar:not([hidden]), .writing-menu:not([hidden]), .writing-dialog[open] { animation: write-fade 110ms var(--ease-out); }
+}
+@keyframes write-fade { from { opacity: 0; } to { opacity: 1; } }
+@media print {
+  .writing-bar, .writing-menu, .writing-dialog, .code-controls { display: none !important; }
+}
+
+.image-toolbar, .table-toolbar {
+  flex-wrap: wrap;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.image-toolbar.readonly > :not([data-image-action="zoom"], [data-image-action="reveal"]) { display: none; }
+.image-inspector { width: min(85vw, 1050px); }
+.image-inspector .image-frame {
+  margin: 0 0 18px;
+  width: 100%;
+  height: min(56vh, 720px);
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.image-frame img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.image-frame.actual-size img { width: auto; height: auto; max-width: none; cursor: zoom-out; margin: auto; }
+.table-toolbar.table-context { flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: 237px; }
+.table-context .table-tool {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 30px;
+  color: var(--text);
+  font-size: 12px;
+}
+.table-context .table-tool::after { content: attr(aria-label); }
+.table-context .table-toolbar-separator { height: 1px; width: auto; flex-shrink: 0; }

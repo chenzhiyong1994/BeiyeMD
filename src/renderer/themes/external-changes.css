@@ -1,0 +1,114 @@
+.status-strip .external-notice {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.status-strip .external-conflict {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.external-notice button,
+#external-comparison button {
+  height: 25px;
+  min-width: 25px;
+  padding-inline: 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  background: transparent;
+}
+
+#external-changes {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.external-notice button:hover,
+#external-comparison button:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* Dock the comparison above the status bar. Keep the editor's entire
+   viewport available for scrolling and navigating to the affected line. */
+body:not(.writing-focus) #workspace:has(#external-comparison:not([hidden])) {
+  grid-template-rows: 60px minmax(0, 1fr) auto 34px;
+}
+
+.writing-focus #external-comparison { display: none; }
+
+#external-comparison {
+  min-width: 0;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  animation: comparison-in .13s var(--ease-out);
+}
+
+@keyframes comparison-in { from { opacity: 0; } }
+
+#external-comparison header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+#external-comparison header strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+}
+
+#external-comparison header span { color: var(--muted); margin-right: 5px; }
+#external-comparison header button:nth-last-child(2) { color: var(--accent-ink); background: var(--accent-soft); }
+.external-notice button:last-child, #external-comparison header button:last-child { font-size: 16px; }
+
+.comparison-rows {
+  overflow: auto;
+  max-height: min(26vh, 220px);
+  padding: 0 12px 9px;
+  color: var(--muted);
+  scrollbar-width: thin;
+  outline-offset: -2px;
+}
+
+.comparison-rows > div {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  padding: 6px 10px;
+  gap: 10px;
+  background: color-mix(in srgb, var(--diff-color) 10%, var(--paper));
+  color: var(--text);
+  border-inline-start: 3px solid var(--diff-color);
+}
+
+.comparison-rows > div:first-child { border-radius: 5px 5px 0 0; }
+.comparison-rows > div:last-child { border-radius: 0 0 5px 5px; }
+.comparison-rows > div:only-child { border-radius: 5px; }
+.comparison-rows .line-removed { --diff-color: #c74a46; }
+.comparison-rows .line-added { --diff-color: #23855d; }
+.comparison-rows span { color: color-mix(in srgb, var(--diff-color) 65%, var(--text)); line-height: 20px; min-width: 3em; }
+.comparison-rows pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/20px Consolas, monospace; }
+
+@media (max-width: 1050px) {
+  .status-strip:has(.external-notice:not([hidden])) :is(#reading-time, #document-kind) { display: none; }
+  #external-comparison header { gap: 1px; padding-inline: 6px; }
+}
+
+@media (max-width: 860px) {
+  .status-strip:has(.external-notice:not([hidden])) #selection-count { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #external-comparison { animation: none; }
+}

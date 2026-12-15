@@ -1,5 +1,6 @@
 const themes: Record<string, string> = {
   light: 'theme-light',
+  paper: 'theme-paper',
   dark: 'theme-dark',
   mist: 'theme-mist',
   sage: 'theme-sage',

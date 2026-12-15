@@ -3,16 +3,20 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="北页是一款轻巧、本地优先的 Windows 与 macOS Markdown 阅读和编辑器。打开本地文件，在预览、完整源码与多份文档之间自由切换。">
-    <meta name="theme-color" content="#f3f0e8">
+    <meta name="description" content="直接在排版好的页面上写 Markdown，随时切回源码。对照两份文档，找回未保存的草稿。支持 Windows 和 macOS，免费开源。">
+    <meta name="theme-color" content="#fbf9f3">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="北页 BeiyeMD · 一个更轻快的 Markdown 打开方式">
-    <meta property="og:description" content="打开本地文件，在预览、完整源码与多份文档之间自由切换。免费、开源，无需账号。">
-    <meta property="og:image" content="https://chenzhiyong1994.github.io/BeiyeMD/screenshots/beiyemd-workspace.png">
+    <meta property="og:title" content="北页 BeiyeMD · Markdown，打开就能写。">
+    <meta property="og:description" content="直接在排版好的页面上写 Markdown，随时切回源码。对照两份文档，找回未保存的草稿。支持 Windows 和 macOS，免费开源。">
+    <meta property="og:image" content="https://chenzhiyong1994.github.io/BeiyeMD/social/beiyemd-cover.png">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta property="og:image:alt" content="北页 BeiyeMD · Markdown，打开就能写。落日下的山谷与松林。">
+    <meta name="twitter:image" content="https://chenzhiyong1994.github.io/BeiyeMD/social/beiyemd-cover.png">
     <meta property="og:url" content="https://chenzhiyong1994.github.io/BeiyeMD/">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="canonical" href="https://chenzhiyong1994.github.io/BeiyeMD/">
-    <title>北页 BeiyeMD · 一个更轻快的 Markdown 打开方式</title>
+    <title>北页 BeiyeMD · Markdown，打开就能写。</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="home.css">
     <script src="home.js" defer></script>
@@ -30,12 +34,12 @@
 
       <nav class="primary-nav" aria-label="主导航" data-label-en="Primary navigation" data-label-zh="主导航">
         <a href="#features">
-          <span data-copy="en">Features</span>
-          <span data-copy="zh">功能</span>
+          <span data-copy="en">Workspace</span>
+          <span data-copy="zh">工作区</span>
         </a>
         <a href="#principles">
-          <span data-copy="en">Principles</span>
-          <span data-copy="zh">原则</span>
+          <span data-copy="en">Open source</span>
+          <span data-copy="zh">本地与开源</span>
         </a>
         <a href="#download">
           <span data-copy="en">Download</span>
@@ -53,205 +57,222 @@
     <main id="main">
       <section class="hero" id="top">
         <div class="hero-copy">
-          <a class="release-link" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/tag/v1.1.4">
-            <span class="release-version">v1.1.4</span>
-            <span data-copy="en">Pick up where you left off.</span>
-            <span data-copy="zh">每份文档，记住上次读到的位置</span>
+          <a class="release-link" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/tag/v2.0.0">
+            <span class="release-version">v2.0.0</span>
+            <span data-copy="zh">查看 2.0 新功能</span>
+            <span data-copy="en">What’s new in 2.0</span>
             <span aria-hidden="true">↗</span>
           </a>
-
-          <h1 data-copy="en">Your words.<br><em>A little more room.</em></h1>
-          <h1 data-copy="zh">打开 Markdown，<br><em>让思路轻装上页。</em></h1>
-
-          <p class="hero-lead" data-copy="en">
-            Open a file and begin. BeiyeMD keeps Preview, complete Markdown source,
-            and every document in one calm local workspace.
-          </p>
-          <p class="hero-lead" data-copy="zh">
-            打开文件，即刻开始。北页把排版预览、完整源码和多份文档，
-            放进一个安静、轻巧的本地工作区。
-          </p>
-
+          <h1 data-copy="zh">Markdown，<br><em>打开就能写。</em></h1>
+          <h1 data-copy="en">Open Markdown.<br><em>Start writing.</em></h1>
+          <p class="hero-lead" data-copy="zh">北页是一款轻巧的本地 Markdown 编辑器。直接在排版好的页面上写作，随时切回源码，也能并排对照两份文档。</p>
+          <p class="hero-lead" data-copy="en">A lightweight Markdown editor for local files. Write on the formatted page, switch to source, or compare two documents side by side.</p>
           <div class="hero-actions">
             <a class="button button-primary" href="#download">
-              <span data-copy="en">Download BeiyeMD</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
               <span data-copy="zh">免费下载北页</span>
-              <span aria-hidden="true">↘</span>
+              <span data-copy="en">Free download</span>
             </a>
             <a class="button button-secondary" href="https://github.com/chenzhiyong1994/BeiyeMD">
-              <span data-copy="en">View source</span>
-              <span data-copy="zh">查看源码</span>
-              <span aria-hidden="true">↗</span>
+              GitHub <span aria-hidden="true">↗</span>
             </a>
           </div>
-
-          <ul class="platform-list" aria-label="支持的平台" data-label-en="Supported platforms" data-label-zh="支持的平台">
-            <li>Windows x64</li>
-            <li>macOS arm64</li>
-            <li>macOS x64</li>
-          </ul>
+          <p class="platforms">Windows x64 <span>·</span> macOS <span>·</span> MIT</p>
         </div>
 
-        <aside class="hero-note" aria-label="产品理念" data-label-en="Product promise" data-label-zh="产品理念">
-          <span class="note-index">01</span>
-          <div class="note-mark" aria-hidden="true">*</div>
-          <p data-copy="en">A plain .md file.<br>Entirely yours.</p>
-          <p data-copy="zh">一份 .md 文件，<br>始终属于你。</p>
-          <span class="note-caption" data-copy="en">No import. No cloud lock-in.</span>
-          <span class="note-caption" data-copy="zh">无需导入，没有云端锁定。</span>
-        </aside>
-      </section>
+        <figure class="demo" id="demo" aria-labelledby="demo-heading">
+          <div class="demo-window">
+            <div class="demo-bar">
+              <span class="demo-title">
+                <img src="favicon.svg" width="23" height="23" alt="">
+                <span data-copy="zh">山行手记.md</span><span data-copy="en">Trail notes.md</span>
+              </span>
+              <div class="demo-controls" role="group" aria-label="切换演示内容" data-label-en="Switch demo view" data-label-zh="切换演示内容">
+                <button type="button" data-mode="preview" aria-controls="demo-preview" aria-pressed="true">
+                  <span data-copy="zh">排版</span><span data-copy="en">Preview</span>
+                </button>
+                <button type="button" data-mode="source" aria-controls="demo-source" aria-pressed="false">
+                  <span data-copy="zh">源码</span><span data-copy="en">Source</span>
+                </button>
+                <button type="button" data-mode="diff" aria-controls="demo-diff" aria-pressed="false">
+                  <span data-copy="zh">外部变化</span><span data-copy="en">Changes</span>
+                </button>
+              </div>
+            </div>
+            <div class="demo-paper" aria-live="polite">
+              <article class="demo-page" id="demo-preview">
+                <h2 data-copy="zh">日落前，走到山脊</h2><h2 data-copy="en">On the ridge before sunset</h2>
+                <p data-copy="zh">穿过最后一片松林，山谷突然开阔起来。</p>
+                <p data-copy="en">Beyond the last pine trees, the valley opened up.</p>
+                <svg class="landscape" viewBox="0 0 540 168" preserveAspectRatio="xMidYMid slice" role="img" aria-label="落日下的群山与溪流" data-label-zh="落日下的群山与溪流" data-label-en="A stream winding through hills at sunset">
+                  <defs>
+                    <filter id="grain" x="0%" y="0%" width="100%" height="100%">
+                      <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" stitchTiles="stitch"/>
+                      <feColorMatrix type="saturate" values="0"/>
+                    </filter>
+                    <path id="pine" d="M0 0v-30M0-26l-4 7 4-2 4 2-4-7M0-21l-6 9 6-3 6 3-6-9M0-15l-8 10 8-4 8 4-8-10" stroke-width=".7"/>
+                  </defs>
+                  <path fill="#fae2bf" d="M0 0h540v168H0z"/>
+                  <circle cx="360" cy="59" r="34" fill="#e26742"/>
+                  <path fill="#fff3d9" d="M296 75h149l-34 3h-98zm-39-38h95l-14 1-35 2zM74 55h136l-42 2z"/>
+                  <path fill="#e2b48f" d="M0 66l65-18 26 6 28-10 16 8 14-1 42 14 50-4 24 7 29-3 55 25 71-23 21 1 62-20 37 4v116H0Z"/>
+                  <path fill="#c48860" d="M0 32l49 12 56 27 46 14 39-5 42 7 13-5 42 4 26 11 46 2 59-8 65-36 57-22v135H0Z"/>
+                  <path fill="#8e9280" d="M0 74l57-16 27 8 45 27 39 14 58-7 23 1 38 10 32-4 49-17 61-7 43-10 68-24v119H0Z"/>
+                  <path fill="#536964" d="M0 62l31 4 49 24 42 9 24 10 43 1 37 6 51 9 36-7 40-2 62-20 37-6 88-23v101H0Z"/>
+                  <path fill="#f6c894" d="M340 115c-30 8-106 7-89 15 8 4 76 9 41 22-10 4-51 11-68 16h-53c15-11 89-14 107-20 27-9-50-12-53-19-3-8 67-9 115-14Z"/>
+                  <path fill="#294845" d="M0 100l60 9 29 10 39 4 98 16-43 8-37 21H0Zm540-32-38 17-48 10-59 27-51 7-35 14-44 25h275Z"/>
+                  <g fill="#1e3633" stroke="#1e3633">
+                    <use href="#pine" transform="translate(75 143) scale(1.6)"/><use href="#pine" transform="translate(55 137) scale(2.7)"/>
+                    <use href="#pine" transform="translate(28 132) scale(2.1)"/><use href="#pine" transform="translate(137 146) scale(.8)"/>
+                    <use href="#pine" transform="translate(476 134) scale(1.7)"/><use href="#pine" transform="translate(493 135) scale(2.2)"/>
+                    <use href="#pine" transform="translate(438 140) scale(1.2)"/><use href="#pine" transform="translate(456 145) scale(.9)"/>
+                    <path d="M0 119q59 26 91 20t77 29H0zm540-17q-27 25-86 30t-85 36h171Z"/>
+                  </g>
+                  <path d="M225 31q5-1 8 4 4-6 8-6m-38 14q3-1 5 2 4-4 6-3m43 2q4-2 7 2 2-5 7-5" fill="none" stroke="#4a4439" stroke-width="1.5"/>
+                  <path filter="url(#grain)" opacity=".19" d="M0 0h540v168H0z"/>
+                </svg>
+                <blockquote data-copy="zh">河流把最后一点光，带回了山脚。</blockquote>
+                <blockquote data-copy="en">The river carried the last light down the mountain.</blockquote>
+                <label class="check">
+                  <input id="trail-task" type="checkbox">
+                  <span data-copy="zh">明早六点，沿北坡下山。</span>
+                  <span data-copy="en">Take the north trail down at 6 am.</span>
+                </label>
+              </article>
+              <div class="demo-page source" id="demo-source" hidden>
+                <pre data-copy="zh"><code><b># 日落前，走到山脊</b>
 
-      <section class="product-stage" aria-labelledby="workspace-heading">
-        <div class="section-kicker">
-          <span>02</span>
-          <span data-copy="en">THE WORKSPACE</span>
-          <span data-copy="zh">工作区</span>
-        </div>
-        <div class="stage-heading">
-          <h2 id="workspace-heading">
-            <span data-copy="en">One workspace.<br>Every side of your writing.</span>
-            <span data-copy="zh">排版与源码，<br>都在顺手的位置。</span>
-          </h2>
-          <p data-copy="en">Preview is the default—not a dead end. Switch to full Markdown while keeping your cursor and reading position.</p>
-          <p data-copy="zh">预览是默认入口，而不是单行道。切换完整 Markdown 源码时，光标与阅读位置都会保留。</p>
-        </div>
-        <figure class="workspace-frame">
-          <div class="window-bar" aria-hidden="true">
-            <span></span><span></span><span></span>
-            <b>BeiyeMD</b>
+穿过最后一片松林，山谷突然开阔起来。
+
+<strong>![落日下的群山与溪流]</strong>(assets/valley.svg)
+
+<i>&gt; 河流把最后一点光，带回了山脚。</i>
+
+- [<span data-task-mark> </span>] 明早六点，沿北坡下山。</code></pre>
+                <pre data-copy="en"><code><b># On the ridge before sunset</b>
+
+Beyond the last pine trees, the valley opened up.
+
+<strong>![A stream winding through hills at sunset]</strong>(assets/valley.svg)
+
+<i>&gt; The river carried the last light down the mountain.</i>
+
+- [<span data-task-mark> </span>] Take the north trail down at 6 am.</code></pre>
+              </div>
+              <article class="demo-page changes" id="demo-diff" hidden>
+                <h2 data-copy="zh">磁盘上的文件也改了</h2>
+                <h2 data-copy="en">The file changed on disk</h2>
+                <p data-copy="zh">你写下了出发时间，另一款编辑器更新了路线。</p>
+                <p data-copy="en">You added a departure time. Another editor updated the route.</p>
+                <div class="versions" data-copy="zh">
+                  <small>本地草稿</small><p><mark>明早六点</mark>，沿北坡下山。</p>
+                  <small>磁盘版本</small><p>明早，沿<mark>溪边小路</mark>下山。</p>
+                </div>
+                <div class="versions" data-copy="en">
+                  <small>Local draft</small><p>Take the north trail down <mark>at 6 am</mark>.</p>
+                  <small>On disk</small><p>Take the <mark>riverside trail</mark> down.</p>
+                </div>
+                <p data-copy="zh">保存时可以另存副本，保留两种写法。</p>
+                <p data-copy="en">Save a copy to keep both versions.</p>
+              </article>
+            </div>
           </div>
-          <a class="screenshot-link" href="screenshots/beiyemd-workspace.png" target="_blank" rel="noopener" aria-label="在新标签页查看完整工作区截图" data-label-en="View the full workspace screenshot in a new tab" data-label-zh="在新标签页查看完整工作区截图">
-            <img
-            src="screenshots/beiyemd-workspace.png"
-            width="1920"
-            height="1032"
-            alt="北页多文档工作区：文档侧栏、标题大纲与 Markdown 预览"
-            data-alt-en="BeiyeMD workspace with a document sidebar, heading outline, and Markdown preview"
-            data-alt-zh="北页多文档工作区：文档侧栏、标题大纲与 Markdown 预览"
-            loading="eager"
-            decoding="async"
-            >
-            <span class="screenshot-hint"><span data-copy="en">Explore the full screenshot</span><span data-copy="zh">查看完整截图</span> ↗</span>
-          </a>
-          <figcaption>
-            <span data-copy="en">One window. Many documents. Nothing leaves your machine.</span>
-            <span data-copy="zh">一个窗口，多份文档，内容始终留在你的电脑。</span>
+          <figcaption id="demo-heading">
+            <span data-copy="zh">试试切换排版、源码与差异</span>
+            <span data-copy="en">Try preview, source and changes</span>
+            <a href="#workspace"><span data-copy="zh">看工作区实图</span><span data-copy="en">View screenshot</span> ↓</a>
           </figcaption>
         </figure>
       </section>
 
-      <section class="feature-section" id="features" aria-labelledby="features-heading">
-        <div class="section-kicker section-kicker-light">
-          <span>03</span>
-          <span data-copy="en">WHAT STAYS OUT OF THE WAY</span>
-          <span data-copy="zh">刚刚好的功能</span>
+      <section class="product-stage" id="features" aria-labelledby="workspace-heading">
+        <div class="section-kicker">
+          <span>01</span>
+          <span data-copy="zh">工作区 · 双文档对照</span>
+          <span data-copy="en">Workspace · Side by side</span>
         </div>
-        <div class="feature-intro">
-          <h2 id="features-heading">
-            <span data-copy="en">Serious editing.<br><em>A quiet interface.</em></span>
-            <span data-copy="zh">认真编辑，<br><em>界面保持安静。</em></span>
+        <div class="stage-heading">
+          <h2 id="workspace-heading">
+            <span data-copy="zh">一边查资料，一边写正文。</span>
+            <span data-copy="en">Research and writing, side by side.</span>
           </h2>
-          <p data-copy="en">The tools appear when the document needs them, then recede so the writing can stay in front.</p>
-          <p data-copy="zh">工具在文档需要时出现，其余时间退到一旁，让内容始终站在最前面。</p>
+          <p data-copy="zh">左边写初稿，右边对照访谈原话。要修改访谈记录，点一下交换按钮，两份文档就能换位。</p>
+          <p data-copy="en">Draft on the left and check the interview transcript on the right. Swap the two when you need to edit the transcript.</p>
         </div>
-
-        <div class="feature-grid">
+        <figure class="workspace-frame" id="workspace">
+          <a class="screenshot-link" href="screenshots/beiyemd-workspace.png" target="_blank" rel="noopener" aria-label="在新标签页查看完整工作区截图" data-label-en="View the full workspace screenshot in a new tab" data-label-zh="在新标签页查看完整工作区截图">
+            <img src="screenshots/beiyemd-workspace.png" width="1440" height="850" loading="lazy" decoding="async"
+              alt="北页工作区，左侧写作《雾散之前》，右侧对照访谈记录"
+              data-alt-en="BeiyeMD showing a trail journal beside read-only interview notes"
+              data-alt-zh="北页工作区，左侧写作《雾散之前》，右侧对照访谈记录">
+            <span class="screenshot-hint"><span data-copy="en">Full size</span><span data-copy="zh">查看原图</span> ↗</span>
+          </a>
+        </figure>
+        <div class="scenarios">
           <article>
-            <span class="feature-number">01</span>
-            <h3 data-copy="en">Many files,<br>one workspace</h3>
-            <h3 data-copy="zh">多份文件，<br>一个工作区</h3>
-            <p data-copy="en">Batch open, filter, rename, search, and switch without multiplying windows.</p>
-            <p data-copy="zh">批量打开、筛选、改名、搜索和切换，不再堆满窗口。</p>
+            <span class="shortcut">Ctrl / ⌘ + P</span>
+            <h3 data-copy="zh">从一句原话找到访谈</h3><h3 data-copy="en">Find the original quote</h3>
+            <p data-copy="zh">搜索已打开文档的正文，回到那句话所在的位置。把常用的初稿置顶，随时切回去。</p>
+            <p data-copy="en">Search across open files and jump to the passage. Pin your draft so it stays close.</p>
           </article>
           <article>
-            <span class="feature-number">02</span>
-            <h3 data-copy="en">Preview and source<br>in step</h3>
-            <h3 data-copy="zh">预览与源码，<br>位置同步</h3>
-            <p data-copy="en">Move between formatted writing and complete Markdown without losing your place.</p>
-            <p data-copy="zh">在排版写作与完整 Markdown 之间切换，不会丢失当前位置。</p>
+            <span class="shortcut">Ctrl / ⌘ + F</span>
+            <h3 data-copy="zh">逐处核对项目名称</h3><h3 data-copy="en">Check every mention</h3>
+            <p data-copy="zh">在排版视图里读上下文，切到源码核对链接。查找框会保留关键词，方便逐处替换。</p>
+            <p data-copy="en">Read a match in context, then switch to source to inspect a link. Your search stays in place.</p>
           </article>
           <article>
-            <span class="feature-number">03</span>
-            <h3 data-copy="en">Checks that<br>teach</h3>
-            <h3 data-copy="zh">检查问题，<br>也解释问题</h3>
-            <p data-copy="en">Catch heading jumps, uneven tables, open fences, trailing spaces, and missing images.</p>
-            <p data-copy="zh">发现标题跳级、表格错列、代码块未闭合、尾随空格和图片缺失。</p>
-          </article>
-          <article>
-            <span class="feature-number">04</span>
-            <h3 data-copy="en">Works beside<br>your other tools</h3>
-            <h3 data-copy="zh">自然配合，<br>其他工具</h3>
-            <p data-copy="en">External file changes refresh live while unsaved local drafts stay protected.</p>
-            <p data-copy="zh">外部修改实时刷新，同时保护尚未保存的本地草稿。</p>
+            <span class="shortcut">Ctrl / ⌘ + Alt + S</span>
+            <h3 data-copy="zh">收工时一起保存</h3><h3 data-copy="en">Save everything together</h3>
+            <p data-copy="zh">一起保存当前窗口的修改。如果其他工具也改过文件，先决定要保留哪个版本。</p>
+            <p data-copy="en">Save the changes in this window. If another tool edited a file too, choose which version to keep.</p>
           </article>
         </div>
       </section>
 
       <section class="principles" id="principles" aria-labelledby="principles-heading">
         <div class="section-kicker">
-          <span>04</span>
-          <span data-copy="en">BUILT ON THREE REFUSALS</span>
-          <span data-copy="zh">三件坚持不做的事</span>
+          <span>02</span>
+          <span data-copy="zh">本地优先 · 开放源码</span>
+          <span data-copy="en">Local files · Open source</span>
         </div>
-        <h2 id="principles-heading">
-          <span data-copy="en">Local-first is not<br>a settings toggle.</span>
-          <span data-copy="zh">本地优先，<br>不是一个设置开关。</span>
-        </h2>
-
-        <ol class="principle-list">
-          <li>
-            <span>01</span>
-            <div>
-              <h3 data-copy="en">No account</h3>
-              <h3 data-copy="zh">不需要账号</h3>
-              <p data-copy="en">The app opens before a login screen ever could.</p>
-              <p data-copy="zh">没有登录页挡在文档前面。</p>
-            </div>
-          </li>
-          <li>
-            <span>02</span>
-            <div>
-              <h3 data-copy="en">No hidden library</h3>
-              <h3 data-copy="zh">不建立隐藏文档库</h3>
-              <p data-copy="en">Your folders remain the structure. Markdown remains the format.</p>
-              <p data-copy="zh">文件夹仍是结构，Markdown 仍是格式。</p>
-            </div>
-          </li>
-          <li>
-            <span>03</span>
-            <div>
-              <h3 data-copy="en">No cloud dependency</h3>
-              <h3 data-copy="zh">不依赖云端</h3>
-              <p data-copy="en">Read and edit without a connection, subscription, or synchronization service.</p>
-              <p data-copy="zh">无需联网、订阅或同步服务，也能完整阅读和编辑。</p>
-            </div>
-          </li>
-        </ol>
+        <div class="stage-heading">
+          <h2 id="principles-heading">
+            <span data-copy="zh">写完，还是一份 <em>.md</em> 文件。</span>
+            <span data-copy="en">Your work stays in a plain <em>.md</em> file.</span>
+          </h2>
+          <div>
+            <p data-copy="zh">北页直接读写你电脑上的 Markdown 文件。无需账号，离线也能编辑。换到另一款编辑器，原来的文件夹和图片依然用得上。</p>
+            <p data-copy="en">BeiyeMD reads and writes the files on your computer. Work offline without an account. Your folders and images travel with you to other editors.</p>
+            <a class="source-link" href="https://github.com/chenzhiyong1994/BeiyeMD">
+              <span data-copy="zh">在 GitHub 查看源代码</span><span data-copy="en">View source on GitHub</span> ↗
+            </a>
+          </div>
+        </div>
       </section>
 
       <section class="download-section" id="download">
         <div class="download-seal" aria-hidden="true">北</div>
         <p class="eyebrow" data-copy="en">FREE · OPEN SOURCE · MIT LICENSE</p>
         <p class="eyebrow" data-copy="zh">免费 · 开源 · MIT LICENSE</p>
-        <h2 data-copy="en">Open the file.<br><em>Stay with the thought.</em></h2>
-        <h2 data-copy="zh">打开文件，<br><em>继续你的思路。</em></h2>
-        <p data-copy="en">BeiyeMD v1.1.4. Choose the installer for your computer and make room for your next thought.</p>
-        <p data-copy="zh">BeiyeMD v1.1.4。选好你的版本，给下一段思路留一个轻巧的入口。</p>
+        <h2 data-copy="en">Download BeiyeMD <em>v2.0.0</em></h2>
+        <h2 data-copy="zh">下载北页 <em>v2.0.0</em></h2>
+        <p data-copy="en">For Windows 10 or later and macOS 13 or later.</p>
+        <p data-copy="zh">支持 Windows 10 及以上版本和 macOS 13 及以上版本。</p>
         <div class="download-grid">
-          <a class="download-card" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v1.1.4/BeiyeMD-Setup-1.1.4-Windows-x64.exe">
+          <a class="download-card" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/BeiyeMD-Setup-2.0.0-Windows-x64.exe">
             <span class="download-platform">Windows <span aria-hidden="true">↘</span></span>
             <span data-copy="en">For 64-bit Windows PCs</span>
             <span data-copy="zh">适用于 64 位 Windows 电脑</span>
             <span class="download-format">x64 · .exe</span>
           </a>
-          <a class="download-card" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v1.1.4/BeiyeMD-1.1.4-mac-arm64.dmg">
+          <a class="download-card" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/BeiyeMD-2.0.0-mac-arm64.dmg">
             <span class="download-platform">macOS <span aria-hidden="true">↘</span></span>
             <span data-copy="en">Apple silicon · M-series</span>
             <span data-copy="zh">Apple 芯片 · M 系列</span>
             <span class="download-format">arm64 · .dmg</span>
           </a>
-          <a class="download-card" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v1.1.4/BeiyeMD-1.1.4-mac-x64.dmg">
+          <a class="download-card" href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/BeiyeMD-2.0.0-mac-x64.dmg">
             <span class="download-platform">macOS <span aria-hidden="true">↘</span></span>
             <span data-copy="en">Intel-based Macs</span>
             <span data-copy="zh">Intel 芯片 Mac</span>
@@ -260,11 +281,11 @@
         </div>
         <div class="download-resources">
           <a href="https://github.com/chenzhiyong1994/BeiyeMD/releases/latest"><span data-copy="en">All releases</span><span data-copy="zh">版本与更新记录</span> ↗</a>
-          <a href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v1.1.4/SHA256SUMS.txt"><span data-copy="en">SHA-256 checksums</span><span data-copy="zh">SHA-256 校验文件</span> ↗</a>
+          <a href="https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/SHA256SUMS.txt"><span data-copy="en">SHA-256 checksums</span><span data-copy="zh">SHA-256 校验文件</span> ↗</a>
           <a href="https://github.com/chenzhiyong1994/BeiyeMD/blob/main/docs/macos-installation.md"><span data-copy="en">macOS installation guide</span><span data-copy="zh">macOS 安装说明</span> ↗</a>
         </div>
-        <p class="install-note" data-copy="en">Community builds: Windows is not commercially code-signed; macOS is ad-hoc signed and not notarized. Your system may show a first-launch prompt. Check the installation guide before opening.</p>
-        <p class="install-note" data-copy="zh">社区构建：Windows 暂无商业代码签名，macOS 使用临时签名且未经 Apple 公证。首次打开可能出现系统提示，请先查看安装说明。</p>
+        <p class="install-note" data-copy="en">Windows community builds lack a commercial signature. macOS builds use ad hoc signing and have not been notarized. Your system may show a first-launch prompt. Check the installation guide before opening.</p>
+        <p class="install-note" data-copy="zh">Windows 版未进行商业代码签名，macOS 使用临时签名且未经 Apple 公证。首次打开可能出现系统提示，请先查看安装说明。</p>
       </section>
     </main>
 
@@ -273,8 +294,8 @@
         <img src="favicon.svg" width="32" height="32" alt="">
         <span>BeiyeMD · 北页</span>
       </div>
-      <p data-copy="en">A lighter way to open Markdown.</p>
-      <p data-copy="zh">一个更轻快的 Markdown 打开方式。</p>
+      <p data-copy="en">Open Markdown. Start writing.</p>
+      <p data-copy="zh">Markdown，打开就能写。</p>
       <div class="footer-links">
         <a href="https://github.com/chenzhiyong1994/BeiyeMD">GitHub</a>
         <a href="https://github.com/chenzhiyong1994/BeiyeMD/releases/latest">Releases</a>

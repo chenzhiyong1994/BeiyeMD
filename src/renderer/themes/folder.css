@@ -1,0 +1,12 @@
+.folder-list { display:flex; flex-direction:column; min-height:0; }
+.folder-list header { display:flex; align-items:center; padding:5px 0; gap:2px; }
+.folder-list header strong { min-width:0; flex:1; padding-inline:6px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.folder-list header button { width:26px; padding:3px; text-align:center; color:var(--muted); font-size:16px; }
+.folder-list > div { overflow:auto; min-height:0; scrollbar-width:thin; }
+.folder-list details div { margin-left:11px; padding-left:3px; border-left:1px solid var(--line); }
+.folder-list details summary { padding-block:6px; font-weight:500; overflow-wrap:anywhere; }
+.folder-list div button { padding:6px 10px; font-size:12px; }
+.folder-list button[aria-current=true] { color:var(--accent-ink); background:var(--accent-soft); }
+.folder-list small { display:block; padding:6px; color:var(--muted); }
+.folder-list:not([hidden]) + .recent-documents { margin-top:6px; }
+.actions-menu button[data-action=folder] { margin-top:6px; border-top:1px solid var(--line); }

@@ -1,13 +1,13 @@
 # macOS 安装与安全提示 / Installation and safety
 
-北页的 macOS 社区版本采用临时（ad-hoc）签名，未经 Apple Developer ID 签名或 Apple 公证。因此，首次打开时 macOS 可能提示无法验证开发者或阻止应用运行。这是发布方式带来的系统提示，不代表 Apple 已检查或认可这份应用。
+北页 2.0 需要 macOS 13 或更高版本。macOS 社区版本采用临时（ad-hoc）签名，未经 Apple Developer ID 签名或 Apple 公证。因此，首次打开时 macOS 可能提示无法验证开发者或阻止应用运行。这是发布方式带来的系统提示，不代表 Apple 已检查或认可这份应用。
 
 ## 下载正确的版本
 
 | 你的 Mac | 文件 |
 | --- | --- |
-| M1、M2、M3、M4 等 Apple 芯片 | `BeiyeMD-1.1.4-mac-arm64.dmg` |
-| Intel 芯片 | `BeiyeMD-1.1.4-mac-x64.dmg` |
+| M1、M2、M3、M4 等 Apple 芯片 | `BeiyeMD-2.0.0-mac-arm64.dmg` |
+| Intel 芯片 | `BeiyeMD-2.0.0-mac-x64.dmg` |
 
 不确定芯片类型时，点击屏幕左上角的 Apple 菜单，选择“关于本机”，查看“芯片”或“处理器”。只从 [BeiyeMD 官方 GitHub Releases](https://github.com/chenzhiyong1994/BeiyeMD/releases/latest) 下载。
 
@@ -25,8 +25,8 @@
 在 Release 页面同时下载 `SHA256SUMS.txt`，打开“终端”并进入下载目录：
 
 ```bash
-shasum -a 256 BeiyeMD-1.1.4-mac-arm64.dmg
-# Intel 版本则将文件名改为 BeiyeMD-1.1.4-mac-x64.dmg
+shasum -a 256 BeiyeMD-2.0.0-mac-arm64.dmg
+# Intel 版本则将文件名改为 BeiyeMD-2.0.0-mac-x64.dmg
 ```
 
 输出的长串字符应与 `SHA256SUMS.txt` 中同名文件完全一致。
@@ -37,6 +37,6 @@ shasum -a 256 BeiyeMD-1.1.4-mac-arm64.dmg
 
 The macOS community build has an ad-hoc signature. It is not signed with an Apple Developer ID and is not notarized by Apple, so macOS may block the first launch. This warning is a consequence of the distribution method; Apple has not reviewed or endorsed the app.
 
-Choose `arm64` for Apple silicon Macs (M1, M2, M3, M4, and later) or `x64` for Intel Macs. Download only from the [official BeiyeMD GitHub Releases page](https://github.com/chenzhiyong1994/BeiyeMD/releases/latest), then compare the DMG against `SHA256SUMS.txt`.
+BeiyeMD 2.0 requires macOS 13 or later. Choose `arm64` for Apple silicon Macs (M1, M2, M3, M4, and later) or `x64` for Intel Macs. Download only from the [official BeiyeMD GitHub Releases page](https://github.com/chenzhiyong1994/BeiyeMD/releases/latest), then compare the DMG against `SHA256SUMS.txt`.
 
 To install, open the DMG and drag BeiyeMD to Applications. Try opening it once. If macOS blocks it, close the warning, open **System Settings → Privacy & Security**, find the blocked BeiyeMD entry, and choose **Open Anyway**. Only override the warning when the file came from the official release page and its checksum matches.

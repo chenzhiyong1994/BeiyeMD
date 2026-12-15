@@ -1,17 +1,21 @@
 import type { ImageAssetResult, Language } from '../../preload/index'
 import { getActiveEditorView } from './editor-access'
+import { placeEditingTools } from './floating-tools'
 import { decodeImageLayout, encodeImageLayout, type ImageAlignment, type ImageLayout } from './markdown-presentation'
 
 const imageText = {
   'zh-CN': {
+    zoom: '放大查看与编辑图片描述', description: '图片描述（替代文本）', save: '应用描述', close: '关闭',
     size50: '缩放至正文宽度的 50%', size75: '缩放至正文宽度的 75%', original: '恢复图片原始尺寸',
     alignLeft: '左对齐', alignCenter: '居中', alignRight: '右对齐', replace: '替换图片', reveal: '在文件夹中显示', resize: '拖拽调整图片大小'
   },
   en: {
+    zoom: 'View full size and edit description', description: 'Image description (alt text)', save: 'Apply description', close: 'Close',
     size50: 'Scale to 50% of the page', size75: 'Scale to 75% of the page', original: 'Use original image size',
     alignLeft: 'Align left', alignCenter: 'Center', alignRight: 'Align right', replace: 'Replace image', reveal: 'Reveal in folder', resize: 'Drag to resize image'
   },
   'zh-TW': {
+    zoom: '放大檢視與編輯圖片說明', description: '圖片說明（替代文字）', save: '套用說明', close: '關閉',
     size50: '縮放至頁面寬度的 50%', size75: '縮放至頁面寬度的 75%', original: '恢復圖片原始尺寸',
     alignLeft: '靠左對齊', alignCenter: '置中', alignRight: '靠右對齊', replace: '取代圖片', reveal: '在資料夾中顯示', resize: '拖曳調整圖片大小'
   }
@@ -22,6 +26,7 @@ type ImageAction = keyof typeof imageText['zh-CN']
 const icon = (paths: string) => `<svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
 
 export class ImageToolbar {
+  private readonly preview = document.createElement('dialog')
   private container: HTMLDivElement
   private resizeHandle: HTMLButtonElement
   private image: HTMLImageElement | null = null
@@ -52,6 +57,7 @@ export class ImageToolbar {
       this.button(icon('<path d="M3 4h12M5 7.5h8M3.5 11h11M5.5 14.5h7"/>'), 'alignCenter', () => this.setAlignment('center'), undefined, true),
       this.button(icon('<path d="M3 4h12M7 7.5h8M4 11h11M8 14.5h7"/>'), 'alignRight', () => this.setAlignment('right'), undefined, true),
       this.separator(),
+      this.button(icon('<circle cx="7.5" cy="7.5" r="5"/><path d="m11 11 5 5M5 7.5h5M7.5 5v5"/>'), 'zoom', () => this.inspect(), undefined, true),
       this.button('替换', 'replace', () => void this.replace()),
       this.button(icon('<path d="M6.2 4H4.4A1.4 1.4 0 0 0 3 5.4v8.2A1.4 1.4 0 0 0 4.4 15h8.2a1.4 1.4 0 0 0 1.4-1.4v-1.8M9.5 3H15v5.5M15 3 8.2 9.8"/>'), 'reveal', () => void this.reveal(), undefined, true)
     )
@@ -66,26 +72,44 @@ export class ImageToolbar {
     this.resizeHandle.addEventListener('pointerup', (event) => this.finishResize(event))
     this.resizeHandle.addEventListener('pointercancel', (event) => this.finishResize(event))
 
-    document.body.append(this.container, this.resizeHandle)
+    this.preview.className = 'writing-dialog image-inspector'
+    document.body.append(this.container, this.resizeHandle, this.preview)
     this.setLanguage(language)
 
     this.editorRoot.addEventListener('click', (event) => {
       const image = (event.target as HTMLElement).closest<HTMLImageElement>('img')
-      if (!image) {
+      if (!image || event.ctrlKey || event.metaKey) {
         this.hide()
         return
       }
       this.showFor(image)
     })
+    this.editorRoot.addEventListener('dblclick', (event) => {
+      if (event.target instanceof HTMLImageElement && event.target === this.image) {
+        event.preventDefault()
+        this.inspect()
+      }
+    })
+    // Keyboard context menus and programmatic focus changes do not necessarily
+    // emit mousedown. Dismiss the previous image before the cell tools open.
+    this.editorRoot.addEventListener('contextmenu', (event) => {
+      if (event.target !== this.image) this.hide()
+    }, true)
+    this.preview.addEventListener('close', () => {
+      if (!this.preview.open) this.hide()
+    })
+    this.editorRoot.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' || !event.metaKey && !event.ctrlKey) this.hide()
+    })
     this.editorRoot.addEventListener('scroll', () => this.place(), { passive: true })
-    window.addEventListener('resize', () => this.place())
+    new ResizeObserver(() => this.place()).observe(this.editorRoot)
     document.addEventListener('mousedown', (event) => {
       const target = event.target as HTMLElement
-      if (!this.container.contains(target) && !this.resizeHandle.contains(target) && !target.closest('#editor img')) this.hide()
+      if (!this.preview.contains(target) && !this.container.contains(target) && !this.resizeHandle.contains(target) && !target.closest('#editor img')) this.hide()
     })
     document.addEventListener('focusin', (event) => {
       const target = event.target as HTMLElement
-      if (!this.container.contains(target) && !this.resizeHandle.contains(target) && !this.editorRoot.contains(target)) this.hide()
+      if (!this.preview.contains(target) && !this.container.contains(target) && !this.resizeHandle.contains(target) && !this.editorRoot.contains(target)) this.hide()
     })
   }
 
@@ -104,7 +128,12 @@ export class ImageToolbar {
   }
 
   hide(): void {
-    if (this.resizePointerId !== null) return
+    if (this.resizePointerId !== null) {
+      if (this.resizeHandle.hasPointerCapture(this.resizePointerId)) this.resizeHandle.releasePointerCapture(this.resizePointerId)
+      this.resizePointerId = null
+      document.body.classList.remove('is-resizing-image')
+    }
+    if (this.preview.open) this.preview.close()
     this.container.hidden = true
     this.resizeHandle.hidden = true
     this.image = null
@@ -135,12 +164,14 @@ export class ImageToolbar {
     const view = getActiveEditorView()
     if (!view) return
     let position = view.posAtDOM(image, 0)
-    if (view.state.doc.nodeAt(position)?.type.name !== 'image' && view.state.doc.nodeAt(position - 1)?.type.name === 'image') position -= 1
+    if (position < 0) return
+    if (position > 0 && view.state.doc.nodeAt(position)?.type.name !== 'image' && view.state.doc.nodeAt(position - 1)?.type.name === 'image') position -= 1
     if (view.state.doc.nodeAt(position)?.type.name !== 'image') return
     this.image = image
     this.positionInDocument = position
     this.container.hidden = false
-    this.resizeHandle.hidden = false
+    this.container.classList.toggle('readonly', !view.editable)
+    this.resizeHandle.hidden = !view.editable
     this.syncState()
     this.place()
   }
@@ -165,14 +196,57 @@ export class ImageToolbar {
   private place(): void {
     if (this.container.hidden || !this.image) return
     const imageRect = this.image.getBoundingClientRect()
-    const toolbarRect = this.container.getBoundingClientRect()
-    const left = Math.max(12, Math.min(window.innerWidth - toolbarRect.width - 12, imageRect.left + (imageRect.width - toolbarRect.width) / 2))
-    const above = imageRect.top - toolbarRect.height - 10
-    const top = above >= 82 ? above : Math.min(window.innerHeight - toolbarRect.height - 12, imageRect.top + 10)
-    this.container.style.left = `${Math.round(left)}px`
-    this.container.style.top = `${Math.round(top)}px`
-    this.resizeHandle.style.left = `${Math.round(imageRect.right - 8)}px`
-    this.resizeHandle.style.top = `${Math.round(imageRect.bottom - 8)}px`
+    const bounds = this.editorRoot.getBoundingClientRect()
+    if (imageRect.bottom < bounds.top || imageRect.top > bounds.bottom) { this.hide(); return }
+    placeEditingTools(this.container, this.editorRoot, this.image)
+    this.resizeHandle.style.left = Math.round(Math.min(bounds.right - 32, imageRect.right - 8)) + 'px'
+    this.resizeHandle.style.top = Math.round(imageRect.bottom - 8) + 'px'
+    this.resizeHandle.hidden = this.container.classList.contains('readonly') || imageRect.bottom + 20 > bounds.bottom
+  }
+
+  private inspect(): void {
+    const view = getActiveEditorView()
+    if (!view || !this.image || this.positionInDocument == null) return
+    const text = imageText[this.language]
+    const image = this.image
+    const doc = view.state.doc
+    const frame = document.createElement('div')
+    frame.className = 'image-frame'
+    const full = document.createElement('img')
+    full.src = image.src
+    full.alt = image.alt
+    full.addEventListener('click', () => frame.classList.toggle('actual-size'))
+    frame.append(full)
+    const form = document.createElement('form')
+    const label = document.createElement('label')
+    label.textContent = text.description
+    const field = document.createElement('input')
+    field.value = image.alt
+    field.readOnly = !view.editable
+    label.append(field)
+    const actions = document.createElement('div')
+    const close = document.createElement('button')
+    close.type = 'button'
+    close.textContent = text.close
+    close.addEventListener('click', () => this.preview.close())
+    actions.append(close)
+    if (view.editable) {
+      const submit = document.createElement('button')
+      submit.type = 'submit'
+      submit.textContent = text.save
+      actions.append(submit)
+    }
+    form.append(label, actions)
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      this.preview.close()
+      if (view.editable && view.state.doc === doc && this.image === image && field.value !== image.alt) {
+        this.updateImage({ alt: field.value })
+      }
+    })
+    this.preview.replaceChildren(frame, form)
+    this.preview.setAttribute('aria-label', text.zoom)
+    this.preview.showModal()
   }
 
   private syncState(): void {
@@ -224,9 +298,12 @@ export class ImageToolbar {
   }
 
   private async replace(): Promise<void> {
-    if (this.positionInDocument == null) return
+    const view = getActiveEditorView()
+    if (!view?.editable || this.positionInDocument == null) return
+    const doc = view.state.doc
+    const image = this.image
     const result = await this.chooseReplacement()
-    if (!result) return
+    if (!result || view.state.doc !== doc || this.image !== image) return
     this.updateImage({ src: result.fileUrl, alt: result.name })
     window.setTimeout(() => this.place(), 0)
   }
@@ -241,7 +318,7 @@ export class ImageToolbar {
     if (this.positionInDocument == null) return false
     const view = getActiveEditorView()
     const node = view?.state.doc.nodeAt(this.positionInDocument)
-    if (!view || node?.type.name !== 'image') return false
+    if (!view?.editable || node?.type.name !== 'image') return false
     view.dispatch(view.state.tr.setNodeMarkup(this.positionInDocument, undefined, { ...node.attrs, ...attributes }))
     view.focus()
     return true

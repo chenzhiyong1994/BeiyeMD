@@ -23,10 +23,10 @@ test('源码模式保留用户删除的宽松列表空行', () => {
 
   buffer.load('document-1', original)
   buffer.updateFromSource('document-1', edited)
-  buffer.expectPreviewEcho('document-1', original)
-
-  assert.equal(buffer.updateFromPreview('document-1', original), false)
+  // Programmatic preview loads no longer generate user change events.
   assert.equal(buffer.forSourceMode('document-1', original), edited)
+  buffer.updateFromPreview('document-1', edited + '！')
+  assert.equal(buffer.forSourceMode('document-1', original), edited + '！')
 })
 
 test('文档筛选同时匹配名称和路径，并保持原有顺序', () => {

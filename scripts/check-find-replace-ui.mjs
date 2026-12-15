@@ -4,6 +4,16 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkSharing } from './check-sharing.mjs'
+import { checkExternalChanges } from './check-external-changes.mjs'
+import { checkReference } from './check-reference.mjs'
+import { checkLocalFiles } from './check-local-files.mjs'
+import { checkWritingTools } from './check-writing-tools.mjs'
+import { checkReading } from './check-reading.mjs'
+import { checkComposition } from './check-composition.mjs'
+import { checkSourcePerformance } from './check-source-performance.mjs'
+import { checkLongSource } from './check-long-source.mjs'
+import { checkEditBoundaries } from './check-edit-boundaries.mjs'
 import { checkDocumentPositions } from './check-document-positions.mjs'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -15,7 +25,7 @@ if (!process.versions.electron) {
   const server = await createServer({
     configFile: false,
     root: join(root, 'src/renderer'),
-    server: { host: '127.0.0.1', port: 0 }
+    server: { host: '127.0.0.1', port: 0, watch: null, hmr: false }
   })
   try {
     await server.listen()
@@ -48,12 +58,12 @@ if (!process.versions.electron) {
     await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 } else {
-  const { app, BrowserWindow, dialog, Menu } = await import('electron')
+  const { app, BrowserWindow, dialog, Menu, clipboard } = await import('electron')
   const directory = process.argv[2]
   const deadline = setTimeout(() => {
     console.error('Find/replace UI check timed out')
     app.exit(1)
-  }, 60_000)
+  }, process.env.BEIYEMD_BENCHMARK ? 180_000 : 90_000)
 
   try {
     await app.whenReady()
@@ -88,6 +98,10 @@ if (!process.versions.electron) {
 
     await run(async () => {
       document.getElementById('markdown-mode-btn').click()
+      // Read CodeMirror's selection through the same renderer module. Its
+      // DOM selection belongs to the search field while that field has focus.
+      const { getLongSource } = await import('/editor/long-source.ts')
+      window.currentSource = () => getLongSource() ?? document.getElementById('source-editor')
       await new Promise(requestAnimationFrame)
       document.querySelector('[data-shortcut-action="search"]').click()
       const input = document.querySelector('.find-replace-panel input')
@@ -98,15 +112,16 @@ if (!process.versions.electron) {
     const inspectSource = async () => run(async () => {
       // Allow native selection scrolling and the highlight scroll listener to settle.
       await new Promise((resolve) => setTimeout(resolve, 350))
-      const source = document.getElementById('source-editor')
+      const source = window.currentSource()
+      const viewport = source.scrollDOM ?? source
       const mark = document.querySelector('.source-search-match-current')
-      const bounds = source.getBoundingClientRect()
+      const bounds = viewport.getBoundingClientRect()
       const hit = mark.getClientRects()[0]
       const panel = document.querySelector('.find-replace-panel').getBoundingClientRect()
       return {
         visible: hit.top >= bounds.top && hit.bottom <= bounds.bottom,
         covered: hit.left < panel.right && hit.right > panel.left && hit.top < panel.bottom && hit.bottom > panel.top,
-        scrollTop: source.scrollTop,
+        scrollTop: viewport.scrollTop,
         hitTop: hit.top,
         selected: source.value.slice(source.selectionStart, source.selectionEnd),
         counter: document.querySelector('.find-replace-counter').textContent,
@@ -154,17 +169,20 @@ if (!process.versions.electron) {
       const input = document.querySelector('.find-replace-panel input')
       input.value = '定位目标|$'
       document.querySelector('[aria-label="正则表达式"]').click()
-      document.getElementById('source-editor').scrollTop = 0
+      const source = window.currentSource()
+      ;(source.scrollDOM ?? source).scrollTop = 0
       await new Promise(requestAnimationFrame)
       document.querySelector('[aria-label="上一个匹配"]').click()
     })
     const endMatch = await run(async () => {
       await new Promise(requestAnimationFrame)
-      const source = document.getElementById('source-editor')
+      await new Promise(requestAnimationFrame)
+      const source = window.currentSource()
+      const viewport = source.scrollDOM ?? source
       return {
         atEnd: source.selectionStart === source.value.length,
-        distanceFromEnd: source.scrollHeight - source.clientHeight - source.scrollTop,
-        viewportHeight: source.clientHeight
+        distanceFromEnd: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
+        viewportHeight: viewport.clientHeight
       }
     })
     assert.equal(endMatch.atEnd, true)
@@ -206,6 +224,7 @@ if (!process.versions.electron) {
     await run(() => document.querySelector('[aria-label="上一个匹配"]').click())
     await expectPreview('3 / 3')
     await run(() => {
+      document.querySelector('.find-replace-toggle').click()
       const input = document.querySelectorAll('.find-replace-panel input')[1]
       input.focus()
       input.value = '替换完成'
@@ -248,7 +267,7 @@ if (!process.versions.electron) {
         await new Promise((resolve) => setTimeout(resolve, 25))
       }
       buttons.find((button) => button.textContent.includes('find-navigation.md')).click()
-      while (!document.getElementById('source-editor').value.includes('替换完成')) {
+      while (!window.currentSource().value.includes('替换完成')) {
         await new Promise((resolve) => setTimeout(resolve, 25))
       }
     })
@@ -272,6 +291,17 @@ if (!process.versions.electron) {
     next.destroy()
     console.log('Workspace smoke checks passed: save, multiple files, document switching, languages, new window')
     await checkDocumentPositions(run, directory)
+    await checkEditBoundaries(run, directory, dialog)
+    await checkReading(run, window)
+    window.setSize(1180, 800)
+    await checkComposition(run, directory, window)
+    await checkWritingTools(run, directory, dialog)
+    await checkLocalFiles(run, directory, dialog, window)
+    await checkSharing(run, directory, dialog, clipboard)
+    await checkExternalChanges(run, directory, dialog)
+    await checkReference(run, directory, dialog, window)
+    await checkLongSource(run, directory, window)
+    if (process.env.BEIYEMD_BENCHMARK) await checkSourcePerformance(run, directory)
     clearTimeout(deadline)
     app.exit(0)
   } catch (error) {

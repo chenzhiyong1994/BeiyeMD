@@ -1,5 +1,16 @@
 # Recent Updates
 
+## v2.0.0 · Write locally, compare documents and review external changes
+
+Keep your notes open while drafting in a local Markdown file. If another app edits the same file, BeiyeMD lets you review what changed.
+
+- **Compare documents.** Open two files in one window and choose **••• Document actions → Compare documents** at the top right. The read-only pane has its own Preview and Source switch. Choose **Swap documents** to edit the other file.
+- **Review external changes.** With no unsaved edits, click **External changes synced** to see what changed after a reload. If you have unsaved edits, click **Changed on disk** to compare your draft with the file. When saving, choose whether to save a copy, overwrite, or cancel.
+- **Find a passage.** Browse local files under **••• Document actions → Open folder…**. Press `Ctrl+P` (`⌘P` on Mac) to search the text of documents open in this window and jump to a result.
+- **Write and read.** In Preview, select text to format it or type `/` in an empty paragraph to insert tasks, tables, code blocks, or formulas. Click the arrow beside a heading to fold a section. Try the Paper theme or read-only mode under **Aa Reading settings**.
+- **Save and recover.** Each document keeps its own undo history. **File → Keep Local Drafts for Crash Recovery** is on by default. Recovered drafts open as unsaved copies, leaving the originals untouched. Save regularly, as recovery may miss your latest edits.
+- **Share your work.** Under **••• Document actions**, export PDF, HTML, or a long PNG. **Bundle with images** puts a Markdown copy and its local images in a new folder.
+
 ## v1.1.4 · Remember each document's reading position
 
 - Each open document remembers its own cursor and reading progress, restoring them when you return instead of inheriting another document's scroll position.

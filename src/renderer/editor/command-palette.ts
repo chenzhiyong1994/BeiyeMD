@@ -1,9 +1,8 @@
 import type { CommandPalettePayload, DocumentSnapshot, Language, PaletteDocument, RecentDocument } from '../../preload/index'
-import { stripTableColumnWidths } from './markdown-presentation'
 
 type PaletteItem =
-  | { kind: 'open'; document: PaletteDocument; excerpt: string; score: number; contentMatch: boolean }
-  | { kind: 'recent'; document: RecentDocument; excerpt: string; score: number; contentMatch: false }
+  | { kind: 'open'; document: PaletteDocument; excerpt: string; score: number; line?: number; occurrence?: number }
+  | { kind: 'recent'; document: RecentDocument; excerpt: string; score: number }
 
 const paletteText = {
   'zh-CN': {
@@ -24,16 +23,17 @@ function normalize(value: string): string {
   return value.normalize('NFKC').toLocaleLowerCase()
 }
 
-function visibleDocumentContent(content: string): string {
-  return stripTableColumnWidths(content).markdown
-}
-
-function fuzzyScore(value: string, query: string): number {
+function fuzzyScore(value: string, query: string, path = false): number {
   const haystack = normalize(value)
   const needle = normalize(query)
   if (!needle) return 1
   const directIndex = haystack.indexOf(needle)
-  if (directIndex >= 0) return 1000 - directIndex * 2 - Math.max(0, haystack.length - needle.length)
+  if (haystack === needle) return path ? 2000 : 2200
+  if (!path && haystack.replace(/\.(?:md|markdown)$/u, '') === needle) return 2100
+  if (directIndex >= 0) {
+    const base = path ? 1300 : directIndex === 0 ? 1800 : 1550
+    return base - Math.min(190, directIndex * 2 + haystack.length - needle.length)
+  }
 
   let cursor = 0
   let gap = 0
@@ -41,9 +41,9 @@ function fuzzyScore(value: string, query: string): number {
     const found = haystack.indexOf(char, cursor)
     if (found < 0) return -1
     gap += found - cursor
-    cursor = found + 1
+    cursor = found + char.length
   }
-  return 400 - gap
+  return (path ? 350 : 500) - Math.min(gap, 240)
 }
 
 function excerptAround(content: string, query: string): string {
@@ -51,9 +51,64 @@ function excerptAround(content: string, query: string): string {
   if (!compact) return ''
   const index = normalize(compact).indexOf(normalize(query))
   if (index < 0) return compact.slice(0, 116)
-  const start = Math.max(0, index - 42)
+  const start = Math.max(0, index - 16)
   const end = Math.min(compact.length, index + query.length + 68)
   return `${start > 0 ? '…' : ''}${compact.slice(start, end)}${end < compact.length ? '…' : ''}`
+}
+
+const corpus = new WeakMap<PaletteDocument, string>()
+
+export function rankPaletteItems(payload: CommandPalettePayload, query: string, language: Language): PaletteItem[] {
+  const items: PaletteItem[] = []
+  const needle = query.toLowerCase()
+  for (const document of payload.openDocuments) {
+    const score = query ? Math.max(fuzzyScore(document.name, query), fuzzyScore(document.path ?? '', query, true)) : 20
+    if (score >= 0) items.push({ kind: 'open', document, excerpt: document.path ?? paletteText[language].unsaved, score })
+    if (!query) continue
+    // Cache the folded text for this palette session. Generate a row for each
+    // matching source line while retaining its true offset among all hits.
+    let content = corpus.get(document)
+    if (content === undefined) {
+      content = document.content.toLowerCase()
+      corpus.set(document, content)
+    }
+    let line = 1
+    let occurrence = 0
+    let rows = 0
+    let start = 0
+    let hit = content.indexOf(needle)
+    while (hit >= 0 && rows < 30) {
+      let next = content.indexOf('\n', start)
+      while (next >= 0 && next < hit) {
+        line++
+        start = next + 1
+        next = content.indexOf('\n', start)
+      }
+      const end = next === -1 ? content.length : next
+      const row = document.content.slice(start, end)
+      if (!/^<!--\s*(?:beiye:columns|beiyemd:table-widths)=/u.test(row)) {
+        items.push({ kind: 'open', document, line, occurrence, excerpt: excerptAround(row, query), score: 940 - rows * 8 })
+        rows++
+      }
+      do {
+        occurrence++
+        hit = content.indexOf(needle, hit + needle.length)
+      } while (hit >= 0 && hit < end)
+    }
+  }
+  for (const document of payload.recentDocuments) {
+    const score = query ? Math.max(fuzzyScore(document.name, query), fuzzyScore(document.path, query, true)) : 10
+    if (score >= 0) items.push({ kind: 'recent', document, excerpt: document.path, score })
+  }
+  return items.sort((a, b) => b.score - a.score).slice(0, 30)
+}
+
+function emphasize(element: HTMLElement, text: string, query: string): void {
+  const from = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1
+  if (from < 0) { element.textContent = text; return }
+  const mark = document.createElement('mark')
+  mark.textContent = text.slice(from, from + query.length)
+  element.append(text.slice(0, from), mark, text.slice(from + query.length))
 }
 
 export class CommandPalette {
@@ -66,6 +121,8 @@ export class CommandPalette {
   private payload: CommandPalettePayload = { openDocuments: [], recentDocuments: [] }
   private items: PaletteItem[] = []
   private selectedIndex = 0
+  private previousFocus?: HTMLElement
+  private generation = 0
   private language: Language
 
   constructor(
@@ -74,7 +131,7 @@ export class CommandPalette {
     private readonly getSnapshot: () => DocumentSnapshot | undefined,
     private readonly activateDocument: (documentId: string, snapshot?: DocumentSnapshot) => Promise<boolean>,
     private readonly openRecentDocument: (path: string, snapshot?: DocumentSnapshot) => Promise<boolean>,
-    private readonly findAfterOpen: (query: string) => void
+    private readonly findAfterOpen: (query: string, occurrence: number) => void
   ) {
     this.language = language
     this.overlay = document.createElement('div')
@@ -91,7 +148,7 @@ export class CommandPalette {
     this.title = document.createElement('div')
     this.title.className = 'command-palette-title'
     const key = document.createElement('kbd')
-    key.textContent = 'Ctrl P'
+    key.textContent = window.electronAPI.platform === 'darwin' ? '⌘ P' : 'Ctrl P'
     heading.append(this.title, key)
 
     const inputShell = document.createElement('label')
@@ -105,7 +162,11 @@ export class CommandPalette {
 
     this.list = document.createElement('div')
     this.list.className = 'command-palette-results'
+    this.list.id = 'quick-open-results'
     this.list.setAttribute('role', 'listbox')
+    this.input.setAttribute('role', 'combobox')
+    this.input.setAttribute('aria-expanded', 'true')
+    this.input.setAttribute('aria-controls', this.list.id)
 
     this.hint = document.createElement('div')
     this.hint.className = 'command-palette-hint'
@@ -113,14 +174,16 @@ export class CommandPalette {
     this.overlay.append(this.panel)
     document.body.append(this.overlay)
 
-    this.input.addEventListener('input', () => {
+    this.input.addEventListener('input', (event) => {
+      if ((event as InputEvent).isComposing) return
       this.selectedIndex = 0
       this.render()
     })
+    this.input.addEventListener('compositionend', () => { this.selectedIndex = 0; this.render() })
     this.input.addEventListener('keydown', (event) => this.onKeydown(event))
     this.list.addEventListener('mousemove', (event) => {
       const row = (event.target as HTMLElement).closest<HTMLElement>('[data-palette-index]')
-      if (!row) return
+      if (!row || this.selectedIndex === Number(row.dataset.paletteIndex)) return
       this.selectedIndex = Number(row.dataset.paletteIndex)
       this.syncSelection()
     })
@@ -140,6 +203,7 @@ export class CommandPalette {
     this.language = language
     const text = paletteText[language]
     this.title.textContent = text.title
+    this.panel.setAttribute('aria-label', text.title)
     this.input.placeholder = text.placeholder
     this.input.setAttribute('aria-label', text.placeholder)
     this.hint.textContent = text.hint
@@ -147,24 +211,41 @@ export class CommandPalette {
   }
 
   async show(initialQuery = ''): Promise<void> {
+    if (!this.overlay.hidden) { this.input.focus(); this.input.select(); return }
+    const generation = ++this.generation
+    this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     this.overlay.hidden = false
     document.body.classList.add('has-modal-overlay')
     this.input.value = initialQuery
     this.list.innerHTML = `<div class="command-palette-empty">${paletteText[this.language].loading}</div>`
-    requestAnimationFrame(() => this.input.focus())
-    this.payload = await this.getData() ?? { openDocuments: [], recentDocuments: [] }
-    if (this.overlay.hidden) return
+    this.input.focus()
+    const payload = await this.getData()
+    if (this.overlay.hidden || generation !== this.generation) return
+    this.payload = payload ?? { openDocuments: [], recentDocuments: [] }
     this.selectedIndex = 0
     this.render()
     this.input.focus()
   }
 
-  hide(): void {
+  hide(restore = true): void {
+    ++this.generation
     this.overlay.hidden = true
     document.body.classList.remove('has-modal-overlay')
+    this.payload = { openDocuments: [], recentDocuments: [] }
+    this.items = []
+    this.list.replaceChildren()
+    if (restore) {
+      const target = this.previousFocus
+      if (target && target !== document.body && target.getClientRects().length) target.focus({ preventScroll: true })
+      else document.querySelector<HTMLElement>('#source-editor-shell.visible textarea, #editor:not([hidden]) .ProseMirror')?.focus({ preventScroll: true })
+    }
+    this.previousFocus = undefined
   }
 
   private onKeydown(event: KeyboardEvent): void {
+    event.stopPropagation()
+    if (event.isComposing || event.keyCode === 229) return
+    if (event.key === 'Tab') { event.preventDefault(); return }
     if (event.key === 'Escape') {
       event.preventDefault()
       this.hide()
@@ -184,30 +265,10 @@ export class CommandPalette {
     }
   }
 
-  private buildItems(): PaletteItem[] {
-    const query = this.input.value.trim()
-    const openItems = this.payload.openDocuments.flatMap<PaletteItem>((document) => {
-      if (!query) return [{ kind: 'open', document, excerpt: document.path ?? paletteText[this.language].unsaved, score: 20, contentMatch: false }]
-      const visibleContent = visibleDocumentContent(document.content)
-      const labelScore = Math.max(fuzzyScore(document.name, query), fuzzyScore(document.path ?? '', query))
-      const contentIndex = normalize(visibleContent).indexOf(normalize(query))
-      if (labelScore < 0 && contentIndex < 0) return []
-      return [{
-        kind: 'open', document,
-        excerpt: contentIndex >= 0 ? excerptAround(visibleContent, query) : document.path ?? paletteText[this.language].unsaved,
-        score: Math.max(labelScore, contentIndex >= 0 ? 620 - Math.min(contentIndex, 500) : -1),
-        contentMatch: contentIndex >= 0
-      }]
-    })
-    const recentItems = this.payload.recentDocuments.flatMap<PaletteItem>((document) => {
-      const score = query ? Math.max(fuzzyScore(document.name, query), fuzzyScore(document.path, query)) : 10
-      return score < 0 ? [] : [{ kind: 'recent', document, excerpt: document.path, score, contentMatch: false }]
-    })
-    return [...openItems, ...recentItems].sort((left, right) => right.score - left.score).slice(0, 30)
-  }
-
   private render(): void {
-    this.items = this.buildItems()
+    const query = this.input.value.trim()
+    this.items = rankPaletteItems(this.payload, query, this.language)
+    this.input.removeAttribute('aria-activedescendant')
     this.selectedIndex = Math.min(this.selectedIndex, Math.max(0, this.items.length - 1))
     this.list.innerHTML = ''
     if (this.items.length === 0) {
@@ -221,21 +282,29 @@ export class CommandPalette {
     this.items.forEach((item, index) => {
       const row = document.createElement('button')
       row.type = 'button'
+      row.id = 'quick-open-' + index
+      row.tabIndex = -1
       row.className = 'command-palette-result'
       row.dataset.paletteIndex = String(index)
       row.setAttribute('role', 'option')
 
       const marker = document.createElement('span')
       marker.className = 'command-palette-marker'
-      marker.textContent = item.kind === 'open' ? '#' : '↗'
+      marker.textContent = item.kind === 'recent' ? '↗' : item.line ? '¶' : '#'
       const copy = document.createElement('span')
       copy.className = 'command-palette-copy'
       const name = document.createElement('span')
       name.className = 'command-palette-name'
-      name.textContent = item.document.name
+      emphasize(name, item.document.name, query)
+      if (item.kind === 'open' && item.line) {
+        const line = document.createElement('span')
+        line.className = 'command-palette-line'
+        line.textContent = this.language === 'en' ? 'Line ' + item.line : '第 ' + item.line + ' 行'
+        name.append(line)
+      }
       const excerpt = document.createElement('span')
       excerpt.className = 'command-palette-excerpt'
-      excerpt.textContent = item.excerpt
+      emphasize(excerpt, item.excerpt, query)
       const badge = document.createElement('span')
       badge.className = 'command-palette-badge'
       badge.textContent = item.kind === 'open' ? paletteText[this.language].open : paletteText[this.language].recent
@@ -251,6 +320,7 @@ export class CommandPalette {
       const active = Number(row.dataset.paletteIndex) === this.selectedIndex
       row.classList.toggle('selected', active)
       row.setAttribute('aria-selected', String(active))
+      if (active) this.input.setAttribute('aria-activedescendant', row.id)
       if (active && scroll) row.scrollIntoView({ block: 'nearest' })
     })
   }
@@ -259,12 +329,16 @@ export class CommandPalette {
     const item = this.items[this.selectedIndex]
     if (!item) return
     const query = this.input.value.trim()
-    this.hide()
+    this.hide(false)
+    const generation = this.generation
     const opened = item.kind === 'open'
       ? await this.activateDocument(item.document.id, this.getSnapshot())
       : await this.openRecentDocument(item.document.path, this.getSnapshot())
-    if (opened && item.kind === 'open' && item.contentMatch && query) {
-      window.setTimeout(() => this.findAfterOpen(query), 40)
+    if (opened && item.kind === 'open' && item.occurrence !== undefined && query) {
+      const occurrence = item.occurrence
+      requestAnimationFrame(() => {
+        if (generation === this.generation && this.getSnapshot()?.id === item.document.id) this.findAfterOpen(query, occurrence)
+      })
     }
   }
 }

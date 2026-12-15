@@ -1,5 +1,18 @@
 export type Language = 'zh-CN' | 'en' | 'zh-TW'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
+export type ShareKind = 'html' | 'png' | 'bundle' | 'rich-text'
+export type ShareResult = 'success' | 'canceled' | 'failed'
+
+export interface FolderListing {
+  name: string
+  path: string
+  entries: { name: string; path: string; directory: boolean }[]
+}
+
+export interface ReadingPosition {
+  cursorRatio: number
+  scrollRatio: number
+}
 
 export interface DocumentSummary {
   id: string
@@ -7,6 +20,8 @@ export interface DocumentSummary {
   path: string | null
   dirty: boolean
   readOnly: boolean
+  externalChange?: 'changed' | 'missing'
+  pinned?: boolean
 }
 
 export interface DocumentsPayload {
@@ -18,6 +33,8 @@ export interface DocumentPayload {
   id: string
   path: string | null
   content: string
+  savedContent?: string
+  position?: ReadingPosition
   dirty: boolean
   readOnly: boolean
 }
@@ -67,10 +84,20 @@ export interface ElectronAPI {
   newDocument: (snapshot?: DocumentSnapshot) => Promise<boolean>
   openDocuments: (snapshot?: DocumentSnapshot) => Promise<boolean>
   openFilePaths: (paths: string[], snapshot?: DocumentSnapshot) => Promise<boolean>
+  chooseFolder: () => Promise<FolderListing | null>
+  readFolder: (path: string) => Promise<FolderListing | null>
+  openDocumentLink: (href: string, snapshot?: DocumentSnapshot) => Promise<{ id: string; anchor: string } | null>
+  reopenClosed: (snapshot?: DocumentSnapshot) => Promise<boolean>
+  pinDocument: (id: string, pinned: boolean) => Promise<boolean>
+  moveDocument: (id: string, beforeId: string | null) => Promise<boolean>
+  rememberPosition: (id: string, position: ReadingPosition) => void
   activateDocument: (documentId: string, snapshot?: DocumentSnapshot) => Promise<boolean>
   closeDocument: (documentId: string, snapshot?: DocumentSnapshot) => Promise<boolean>
   renameDocument: (documentId: string, name: string, snapshot?: DocumentSnapshot) => Promise<boolean>
   updateDocumentDraft: (snapshot: DocumentSnapshot) => Promise<boolean>
+  markDocumentDirty: (documentId: string) => void
+  readDiskVersion: (documentId: string) => Promise<string | null>
+  readOpenDocument: (documentId: string) => Promise<string | null>
   getCommandPaletteData: () => Promise<CommandPalettePayload | null>
   openRecentDocument: (path: string, snapshot?: DocumentSnapshot) => Promise<boolean>
   saveImageAssets: (documentId: string, images: ImageAssetInput[], snapshot?: DocumentSnapshot) => Promise<ImageAssetResult[]>
@@ -79,14 +106,18 @@ export interface ElectronAPI {
   checkLocalAssets: (documentId: string, sources: string[]) => Promise<Record<string, boolean>>
   saveFile: (documentId: string, content: string) => Promise<boolean>
   saveFileAs: (documentId: string, content: string) => Promise<boolean>
+  saveAll: (snapshot?: DocumentSnapshot) => Promise<boolean>
   exportPDF: () => Promise<boolean>
+  shareDocument: (kind: ShareKind, snapshot?: DocumentSnapshot) => Promise<ShareResult>
   getPathForFile: (file: File) => string
   openExternal: (url: string) => void
   onDocumentOpened: (callback: (data: DocumentPayload) => void) => void
-  onDocumentChanged: (callback: (data: { id: string; content: string }) => void) => void
-  onDocumentSaved: (callback: (data: { id: string; path: string }) => void) => void
+  onFlushDraft: (callback: () => DocumentSnapshot | undefined | Promise<DocumentSnapshot | undefined>) => void
+  onDocumentChanged: (callback: (data: { id: string; content: string; previousContent: string }) => void) => void
+  onDocumentSaved: (callback: (data: { id: string; path: string; content: string }) => void) => void
   onDocumentsChanged: (callback: (data: DocumentsPayload) => void) => void
   onMenuSave: (callback: () => void) => void
+  onHistory: (callback: (redo: boolean) => void) => void
   onMenuSaveAs: (callback: () => void) => void
   onMenuCloseDocument: (callback: () => void) => void
   onMenuExportPDF: (callback: () => void) => void
@@ -105,10 +136,22 @@ export const channels = {
   newDocument: 'workspace:new-document',
   openDocuments: 'workspace:choose-documents',
   openFilePaths: 'workspace:open-paths',
+  chooseFolder: 'workspace:choose-folder',
+  readFolder: 'workspace:read-folder',
+  openDocumentLink: 'workspace:open-document-link',
+  reopenClosed: 'workspace:reopen-closed',
+  pinDocument: 'workspace:pin-document',
+  moveDocument: 'workspace:move-document',
+  rememberPosition: 'workspace:remember-position',
   activateDocument: 'workspace:activate-document',
   closeDocument: 'workspace:close-document',
   renameDocument: 'workspace:rename-document',
   updateDocumentDraft: 'workspace:update-draft',
+  markDocumentDirty: 'workspace:mark-dirty',
+  readDiskVersion: 'workspace:read-disk-version',
+  readOpenDocument: 'workspace:read-open-document',
+  flushDraft: 'workspace:flush-draft',
+  draftFlushed: 'workspace:draft-flushed',
   getCommandPaletteData: 'workspace:get-palette-data',
   openRecentDocument: 'workspace:open-recent',
   saveImageAssets: 'assets:save-images',
@@ -117,13 +160,16 @@ export const channels = {
   checkLocalAssets: 'assets:check-images',
   saveFile: 'workspace:save-document',
   saveFileAs: 'workspace:save-document-as',
+  saveAll: 'workspace:save-all',
   exportPDF: 'workspace:export-pdf',
+  shareDocument: 'workspace:share-document',
   openExternal: 'navigation:open-external',
   documentOpened: 'workspace:document-opened',
   documentChanged: 'workspace:document-changed',
   documentSaved: 'workspace:document-saved',
   documentsChanged: 'workspace:documents-changed',
   menuSave: 'commands:save',
+  history: 'commands:history',
   menuSaveAs: 'commands:save-as',
   menuCloseDocument: 'commands:close-document',
   menuExportPDF: 'commands:export-pdf',

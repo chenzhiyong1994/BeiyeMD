@@ -1,3 +1,5 @@
+import { transformMarkdownImages } from '../../shared/markdown-images'
+
 function splitPath(value: string): string[] {
   return value.replace(/\\/g, '/').split('/').filter(Boolean)
 }
@@ -24,7 +26,17 @@ function relativePath(fromDirectory: string, targetPath: string): string {
 }
 
 function assetUrlFromPath(path: string): string {
-  return `beiye-asset://local/${encodeURIComponent(path.replace(/\\/g, '/'))}`
+  const encoded = encodeURIComponent(path.replace(/\\/g, '/')).replaceAll('(', '%28').replaceAll(')', '%29')
+  return `beiye-asset://local/${encoded}`
+}
+
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path.replace(/%(?![\da-f]{2})/giu, '%25'))
+  } catch {
+    // A literal percent in a filename must not prevent opening the document.
+    return path
+  }
 }
 
 function pathFromLocalUrl(source: string): string | null {
@@ -40,33 +52,30 @@ function pathFromLocalUrl(source: string): string | null {
   }
 }
 
-function transformMarkdownImages(markdown: string, transform: (source: string) => string): string {
-  return markdown.replace(/(!\[[^\]]*\]\()(<[^>]+>|[^\s)]+)([^)]*\))/g, (_match, prefix: string, rawSource: string, suffix: string) => {
-    const wrapped = rawSource.startsWith('<') && rawSource.endsWith('>')
-    const source = wrapped ? rawSource.slice(1, -1) : rawSource
-    const nextSource = transform(source)
-    return `${prefix}${wrapped ? `<${nextSource}>` : nextSource}${suffix}`
-  })
-}
-
 export function resolveMarkdownImagePaths(markdown: string, documentPath: string | null | undefined): string {
   if (!documentPath) return markdown
   const directory = documentDirectory(documentPath)
   return transformMarkdownImages(markdown, (source) => {
-    if (/^(?:https?:|data:|blob:|file:|beiye-asset:)/i.test(source) || source.startsWith('#')) return source
-    const [pathPart, fragment = ''] = source.split(/(?=[?#])/u, 2)
-    const absolute = `${directory}/${decodeURIComponent(pathPart)}`
-    return `${assetUrlFromPath(absolute)}${fragment}`
+    if (/^(?:https?:|data:|blob:|file:|beiye-asset:|\/\/|#)/i.test(source)) return source
+    const pathPart = source.split(/[?#]/u, 1)[0]
+    const path = decodePath(pathPart)
+    const absolute = /^(?:[a-z]:[\\/]|\/)/iu.test(path) ? path : directory + '/' + path
+    return assetUrlFromPath(absolute) + source.slice(pathPart.length)
   })
 }
 
 export function makeMarkdownImagePathsPortable(markdown: string, documentPath: string | null | undefined): string {
   if (!documentPath) return markdown
   const directory = documentDirectory(documentPath)
-  return transformMarkdownImages(markdown, (source) => {
+  return transformMarkdownImages(markdown, (source, wrapped) => {
     if (!/^(?:file:|beiye-asset:)/i.test(source)) return source
     const filePath = pathFromLocalUrl(source)
-    return filePath ? relativePath(directory, filePath) : source
+    if (!filePath) return source
+    const suffixIndex = source.search(/[?#]/u)
+    const suffix = suffixIndex < 0 ? '' : source.slice(suffixIndex)
+    const path = relativePath(directory, filePath)
+      .replace(wrapped ? /[%?#<>]/gu : /[%?#<>\s]/gu, (char) => encodeURIComponent(char))
+    return path + suffix
   })
 }
 

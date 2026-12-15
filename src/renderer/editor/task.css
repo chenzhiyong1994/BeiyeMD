@@ -1,0 +1,23 @@
+#editor .ProseMirror li[data-item-type="task"] {
+  list-style: none;
+  position: relative;
+}
+
+#editor .ProseMirror .task-check {
+  position: absolute;
+  inset-inline-start: -1.33em;
+  inset-block-start: .31em;
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent-ink);
+}
+
+#editor .ProseMirror .task-check:disabled { cursor: default; }
+#editor .ProseMirror .task-text > p { margin: .24em 0; }
+#editor .ProseMirror li[data-checked="true"] > .task-text > p {
+  text-decoration: line-through;
+  text-decoration-color: var(--muted);
+  color: var(--muted);
+}

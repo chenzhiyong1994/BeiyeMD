@@ -5,7 +5,7 @@ This file contains license texts for third-party packages distributed with
 BeiyeMD. The packages listed here are independent open-source components;
 their inclusion does not change the license or product identity of BeiyeMD.
 
-Generated from package-lock.json: 168 installed package entries, 55 distinct license texts.
+Generated from package-lock.json: 169 installed package entries, 55 distinct license texts.
 Electron also distributes Chromium/Node third-party notices in ELECTRON_THIRD_PARTY_NOTICES.html.
 Run `npm run legal:notices` after changing dependencies.
 ------------------------------------------------------------------------------
@@ -62,10 +62,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
+@codemirror/commands@6.11.2 (MIT)
 @codemirror/language@6.12.3 (MIT)
-@codemirror/state@6.6.0 (MIT)
+@codemirror/state@6.7.6 (MIT)
 @codemirror/view@6.40.0 (MIT)
-License source(s): node_modules/@codemirror/language/LICENSE; node_modules/@codemirror/state/LICENSE; node_modules/@codemirror/view/LICENSE
+License source(s): node_modules/@codemirror/commands/LICENSE; node_modules/@codemirror/language/LICENSE; node_modules/@codemirror/state/LICENSE; node_modules/@codemirror/view/LICENSE
 
 MIT License
 
@@ -1166,7 +1167,7 @@ Exhibit B - “Incompatible With Secondary Licenses” Notice
       the Mozilla Public License, v. 2.0.
 
 ------------------------------------------------------------------------------
-electron@34.5.8 (MIT)
+electron@45.7.0 (MIT)
 License source(s): node_modules/electron/LICENSE
 
 Copyright (c) Electron contributors
@@ -1678,11 +1679,11 @@ prosemirror-gapcursor@1.4.1 (MIT)
 prosemirror-history@1.5.0 (MIT)
 prosemirror-inputrules@1.5.1 (MIT)
 prosemirror-keymap@1.2.3 (MIT)
-prosemirror-model@1.25.4 (MIT)
+prosemirror-model@1.25.11 (MIT)
 prosemirror-schema-list@1.5.1 (MIT)
 prosemirror-state@1.4.4 (MIT)
-prosemirror-transform@1.11.0 (MIT)
-prosemirror-view@1.41.7 (MIT)
+prosemirror-transform@1.13.0 (MIT)
+prosemirror-view@1.42.4 (MIT)
 License source(s): node_modules/prosemirror-commands/LICENSE; node_modules/prosemirror-dropcursor/LICENSE; node_modules/prosemirror-gapcursor/LICENSE; node_modules/prosemirror-history/LICENSE; node_modules/prosemirror-inputrules/LICENSE; node_modules/prosemirror-keymap/LICENSE; node_modules/prosemirror-model/LICENSE; node_modules/prosemirror-schema-list/LICENSE; node_modules/prosemirror-state/LICENSE; node_modules/prosemirror-transform/LICENSE; node_modules/prosemirror-view/LICENSE
 
 Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others

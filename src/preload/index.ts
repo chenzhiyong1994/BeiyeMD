@@ -10,6 +10,10 @@ export type {
   DocumentSummary,
   DesktopPlatform,
   ElectronAPI,
+  FolderListing,
+  ReadingPosition,
+  ShareKind,
+  ShareResult,
   ImageAssetInput,
   ImageAssetResult,
   Language,
@@ -22,7 +26,7 @@ function on<T>(channel: string, callback: (data: T) => void): void {
 }
 
 function onCommand(channel: string, callback: () => void): void {
-  ipcRenderer.on(channel, callback)
+  ipcRenderer.on(channel, () => callback())
 }
 
 const api: ElectronAPI = {
@@ -33,10 +37,20 @@ const api: ElectronAPI = {
   newDocument: (snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.newDocument, snapshot),
   openDocuments: (snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.openDocuments, snapshot),
   openFilePaths: (paths: string[], snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.openFilePaths, paths, snapshot),
+  chooseFolder: () => ipcRenderer.invoke(channels.chooseFolder),
+  readFolder: (path) => ipcRenderer.invoke(channels.readFolder, path),
+  openDocumentLink: (href, snapshot) => ipcRenderer.invoke(channels.openDocumentLink, href, snapshot),
+  reopenClosed: (snapshot) => ipcRenderer.invoke(channels.reopenClosed, snapshot),
+  pinDocument: (id, pinned) => ipcRenderer.invoke(channels.pinDocument, id, pinned),
+  moveDocument: (id, beforeId) => ipcRenderer.invoke(channels.moveDocument, id, beforeId),
+  rememberPosition: (id, position) => ipcRenderer.send(channels.rememberPosition, id, position),
   activateDocument: (documentId: string, snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.activateDocument, documentId, snapshot),
   closeDocument: (documentId: string, snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.closeDocument, documentId, snapshot),
   renameDocument: (documentId: string, name: string, snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.renameDocument, documentId, name, snapshot),
   updateDocumentDraft: (snapshot: DocumentSnapshot) => ipcRenderer.invoke(channels.updateDocumentDraft, snapshot),
+  markDocumentDirty: (documentId) => ipcRenderer.send(channels.markDocumentDirty, documentId),
+  readDiskVersion: (documentId) => ipcRenderer.invoke(channels.readDiskVersion, documentId),
+  readOpenDocument: (documentId) => ipcRenderer.invoke(channels.readOpenDocument, documentId),
   getCommandPaletteData: () => ipcRenderer.invoke(channels.getCommandPaletteData),
   openRecentDocument: (path: string, snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.openRecentDocument, path, snapshot),
   saveImageAssets: (documentId: string, images: ImageAssetInput[], snapshot?: DocumentSnapshot) => ipcRenderer.invoke(channels.saveImageAssets, documentId, images, snapshot),
@@ -45,14 +59,26 @@ const api: ElectronAPI = {
   checkLocalAssets: (documentId: string, sources: string[]) => ipcRenderer.invoke(channels.checkLocalAssets, documentId, sources),
   saveFile: (documentId: string, content: string) => ipcRenderer.invoke(channels.saveFile, documentId, content),
   saveFileAs: (documentId: string, content: string) => ipcRenderer.invoke(channels.saveFileAs, documentId, content),
+  saveAll: (snapshot) => ipcRenderer.invoke(channels.saveAll, snapshot),
   exportPDF: () => ipcRenderer.invoke(channels.exportPDF),
+  shareDocument: (kind, snapshot) => ipcRenderer.invoke(channels.shareDocument, kind, snapshot),
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
   openExternal: (url: string) => ipcRenderer.send(channels.openExternal, url),
   onDocumentOpened: (callback: (data: DocumentPayload) => void) => on(channels.documentOpened, callback),
-  onDocumentChanged: (callback: (data: { id: string; content: string }) => void) => on(channels.documentChanged, callback),
-  onDocumentSaved: (callback: (data: { id: string; path: string }) => void) => on(channels.documentSaved, callback),
+  onFlushDraft: (callback) => {
+    ipcRenderer.on(channels.flushDraft, async (_event, requestId: number) => {
+      try {
+        ipcRenderer.send(channels.draftFlushed, requestId, true, await callback())
+      } catch {
+        ipcRenderer.send(channels.draftFlushed, requestId, false)
+      }
+    })
+  },
+  onDocumentChanged: (callback) => on(channels.documentChanged, callback),
+  onDocumentSaved: (callback) => on(channels.documentSaved, callback),
   onDocumentsChanged: (callback: (data: DocumentsPayload) => void) => on(channels.documentsChanged, callback),
   onMenuSave: (callback: () => void) => onCommand(channels.menuSave, callback),
+  onHistory: (callback) => on(channels.history, callback),
   onMenuSaveAs: (callback: () => void) => onCommand(channels.menuSaveAs, callback),
   onMenuCloseDocument: (callback: () => void) => onCommand(channels.menuCloseDocument, callback),
   onMenuExportPDF: (callback: () => void) => onCommand(channels.menuExportPDF, callback),

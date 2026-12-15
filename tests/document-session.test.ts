@@ -153,3 +153,48 @@ test('外部更新实时刷新干净文档，但不覆盖本地未保存草稿',
   assert.equal(session.activeDocument?.content, '本地未保存内容')
   assert.equal(session.activeDocument?.externalChangePending, true)
 })
+
+test('保存回执不抹掉稍后输入的字符或尚未传回的草稿', () => {
+  const session = createSession()
+  const document = session.activeDocument!
+  session.updateDraft(document.id, '版本一')
+  const firstRevision = document.revision
+  session.markDirty(document.id)
+  session.markSaved(document.id, 'demo.md', '版本一', firstRevision)
+  assert.equal(document.awaitingDraft, true)
+  assert.equal(document.dirty, true)
+  session.updateDraft(document.id, '版本二')
+  const secondRevision = document.revision
+  session.updateDraft(document.id, '版本三')
+  session.markSaved(document.id, 'demo.md', '版本二', secondRevision)
+  assert.equal(document.content, '版本三')
+  assert.equal(document.savedContent, '版本二')
+  assert.equal(document.dirty, true)
+})
+
+test('渲染器仍按旧基准判定为已保存时，保留实际不同的快照', () => {
+  const session = createSession()
+  session.openFiles([{ path: 'demo.md', content: '初始' }])
+  const document = session.activeDocument!
+  session.markSaved(document.id, 'demo.md', '新基准')
+  session.updateDraft(document.id, '初始', false)
+  assert.equal(document.content, '初始')
+  assert.equal(document.dirty, true)
+})
+
+test('缺失文件保留内容，重新出现后只刷新没有本地草稿的文档', () => {
+  const session = createSession()
+  session.openFiles([{ path: 'demo.md', content: '初始' }])
+  const document = session.activeDocument!
+  assert.equal(session.applyExternalChange(document.id, null), 'missing')
+  assert.equal(document.content, '初始')
+  assert.equal(document.missing, true)
+  session.markDirty(document.id)
+  assert.equal(session.applyExternalChange(document.id, '另一版本'), 'deferred')
+  assert.equal(document.missing, false)
+  assert.equal(document.externalChangePending, true)
+  session.updateDraft(document.id, '初始')
+  assert.equal(session.applyExternalChange(document.id, '另一版本'), 'applied')
+  assert.equal(document.content, '另一版本')
+  assert.equal(document.externalChangePending, false)
+})

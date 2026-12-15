@@ -5,13 +5,13 @@
   const languageDetails = {
     en: {
       htmlLanguage: 'en',
-      title: 'BeiyeMD · A lighter way to open Markdown',
-      description: 'BeiyeMD is a lightweight, local-first Markdown reader and editor for Windows and macOS.'
+      title: 'BeiyeMD · Open Markdown. Start writing.',
+      description: 'Write on the formatted page or switch to Markdown source. Compare local files and recover drafts. Free and open source for Windows and macOS.'
     },
     zh: {
       htmlLanguage: 'zh-CN',
-      title: '北页 BeiyeMD · 一个更轻快的 Markdown 打开方式',
-      description: '北页是一款轻巧、本地优先的 Windows 与 macOS Markdown 阅读和编辑器。'
+      title: '北页 BeiyeMD · Markdown，打开就能写。',
+      description: '直接在排版好的页面上写 Markdown，随时切回源码。对照两份文档，找回未保存的草稿。支持 Windows 和 macOS，免费开源。'
     }
   }
 
@@ -73,6 +73,32 @@
 
   for (const button of document.querySelectorAll('[data-language-option]')) {
     button.addEventListener('click', () => setLanguage(button.dataset.languageOption))
+  }
+
+  const demoModes = Array.from(document.querySelectorAll('[data-mode]'))
+  const task = document.getElementById('trail-task')
+  task.addEventListener('change', () => {
+    for (const mark of document.querySelectorAll('[data-task-mark]')) {
+      mark.textContent = task.checked ? 'x' : ' '
+    }
+  })
+  const showDemo = (selected) => {
+    for (const button of demoModes) {
+      const active = selected === button
+      button.setAttribute('aria-pressed', String(active))
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !active
+    }
+  }
+  for (const [index, button] of demoModes.entries()) {
+    button.addEventListener('click', () => showDemo(button))
+    button.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+      event.preventDefault()
+      const offset = event.key === 'ArrowLeft' ? -1 : 1
+      const next = demoModes[(index + offset + demoModes.length) % demoModes.length]
+      showDemo(next)
+      next.focus()
+    })
   }
 
   setLanguage(initialLanguage, { persist: false, updateUrl: false })

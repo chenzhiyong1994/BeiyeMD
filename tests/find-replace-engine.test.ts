@@ -27,3 +27,6 @@ test('零宽正则不会造成死循环', () => {
   const engine = new FindReplaceEngine({ query: '^|$', regularExpression: true })
   assert.equal(engine.locate('北页').length, 2)
 })
+  const unicode = new FindReplaceEngine({ query: '(?=.)', regularExpression: true, replacement: '|' })
+  assert.deepEqual(unicode.locate('😀X').map(hit => hit.start), [0, 2])
+  assert.equal(unicode.replaceEvery('😀X'), '|😀|X')

@@ -25,8 +25,24 @@ jobs:
           test -s docs/index.html
           test -s docs/home.css
           test -s docs/favicon.svg
+          test -s docs/social/beiyemd-cover.png
           test -s docs/screenshots/beiyemd-workspace.png
           node --check docs/home.js
+      - name: Check that the advertised installers are public before deploying
+        env:
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          prefix="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/"
+          for file in "BeiyeMD-Setup-$version-Windows-x64.exe" "BeiyeMD-$version-mac-arm64.dmg" "BeiyeMD-$version-mac-x64.dmg" SHA256SUMS.txt; do
+            grep -Fq "$prefix$file" docs/index.html
+            until gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" --jq 'select(.draft == false and .prerelease == false) | .assets[] | select(.state == "uploaded" and .size > 0) | .name' | grep -Fx "$file"; do
+              echo "Waiting for $file"
+              sleep 20
+            done
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -1,7 +1,7 @@
 {
   "name": "beiyemd",
-  "version": "1.1.4",
-  "description": "A lightweight local Markdown reader and editor for quick viewing and easy changes",
+  "version": "2.0.0",
+  "description": "A local Markdown workspace for writing, comparing and recovering plain files",
   "author": "BeiyeMD contributors",
   "main": "dist/main/index.js",
   "license": "MIT",
@@ -26,6 +26,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "postinstall": "install-electron",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "test": "tsx --test tests/**/*.test.ts",
@@ -41,18 +42,23 @@
     "dist:linux": "npm run legal:notices && electron-vite build && electron-builder --linux"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.40.0",
     "@milkdown/kit": "^7.19.2",
     "@milkdown/plugin-math": "^7.5.9",
     "katex": "^0.16.47",
+    "prosemirror-model": "1.25.11",
+    "prosemirror-view": "1.42.4",
     "remark-breaks": "^4.0.0"
   },
   "devDependencies": {
     "@types/katex": "^0.16.8",
-    "electron": "^34.0.0",
-    "electron-builder": "^26.0.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
     "electron-vite": "^3.0.0",
     "tsx": "^4.23.12",
     "typescript": "^5.7.0",
-    "vite": "^6.0.0"
+    "vite": "6.4.4"
   }
 }

@@ -36,48 +36,45 @@ export function encodeImageLayout(layout: ImageLayout): string | null {
 }
 
 export function stripTableColumnWidths(markdown: string): { markdown: string; widths: number[][] } {
-  const content: string[] = []
+  if (!markdown.includes('beiye:columns=') && !markdown.includes('beiyemd:table-widths=')) return { markdown, widths: [] }
+  const lines = markdown.split('\n')
   const widths: number[][] = []
-  let fence: '`' | '~' | null = null
-
-  for (const line of markdown.split('\n')) {
-    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/u)
-    const marker = fence ? null : line.match(COLUMN_MARKER) ?? line.match(LEGACY_COLUMN_MARKER)
-    if (marker) {
-      widths.push(parseWidths(marker[1]))
-    } else {
-      content.push(line)
-    }
-    if (fenceMatch) {
-      const nextFence = fenceMatch[1][0] as '`' | '~'
-      fence = fence === nextFence ? null : fence ?? nextFence
-    }
+  const markers = new Set<number>()
+  for (const index of tableHeaders(lines)) {
+    let previous = index - 1
+    while (previous >= 0 && !lines[previous].trim()) previous--
+    const line = lines[previous] ?? ''
+    const marker = line.match(COLUMN_MARKER) ?? line.match(LEGACY_COLUMN_MARKER)
+    if (marker) markers.add(previous)
+    // Keep a slot for every unscaled table. Omitting one shifts all later widths.
+    widths.push(marker ? parseWidths(marker[1]) : [])
   }
-
-  return { markdown: content.join('\n'), widths }
+  if (!markers.size) return { markdown, widths: [] }
+  return { markdown: lines.filter((_, index) => !markers.has(index)).join('\n'), widths }
 }
 
 export function injectTableColumnWidths(markdown: string, tables: readonly number[][]): string {
   if (!tables.some((widths) => widths.some((width) => width > 0))) return markdown
   const lines = markdown.split('\n')
-  const result: string[] = []
   let tableIndex = 0
-  let fence: '`' | '~' | null = null
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]
-    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/u)
-    if (fenceMatch) {
-      const nextFence = fenceMatch[1][0] as '`' | '~'
-      fence = fence === nextFence ? null : fence ?? nextFence
-    }
-    if (!fence && isTableDelimiter(lines[index + 1] ?? '')) {
-      const widths = tables[tableIndex++] ?? []
-      if (widths.some((width) => width > 0)) result.push(`<!-- beiye:columns=${widths.join(',')} -->`)
-    }
-    result.push(line)
+  for (const index of tableHeaders(lines)) {
+    const widths = tables[tableIndex++] ?? []
+    if (widths.some((width) => width > 0)) lines[index] = `<!-- beiye:columns=${widths.join(',')} -->\n${lines[index]}`
   }
-  return result.join('\n')
+  return lines.join('\n')
+}
+
+function* tableHeaders(lines: readonly string[]): Generator<number> {
+  let fence = ''
+  for (let index = 0; index + 1 < lines.length; index++) {
+    const marker = lines[index].match(/^\s*(`{3,}|~{3,})(.*)\r?$/u)
+    if (marker) {
+      if (!fence) fence = marker[1]
+      else if (marker[1].startsWith(fence) && !marker[2].trim()) fence = ''
+      continue
+    }
+    if (!fence && lines[index].includes('|') && isTableDelimiter(lines[index + 1])) yield index
+  }
 }
 
 function parseWidths(value: string): number[] {
@@ -88,6 +85,7 @@ function parseWidths(value: string): number[] {
 }
 
 function isTableDelimiter(line: string): boolean {
+  if (!line.includes('|')) return false
   const cells = line.trim().replace(/^\||\|$/gu, '').split('|')
-  return cells.length > 1 && cells.every((cell) => /^\s*:?-+:?\s*$/u.test(cell))
+  return cells.every((cell) => /^\s*:?-+:?\s*$/u.test(cell))
 }

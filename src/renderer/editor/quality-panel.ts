@@ -17,6 +17,7 @@ export class QualityPanel {
   private language: Language
   private debounceTimer: number | null = null
   private analysisVersion = 0
+  private worker?: Worker
 
   constructor(
     private readonly trigger: HTMLButtonElement,
@@ -76,6 +77,7 @@ export class QualityPanel {
   }
 
   schedule(): void {
+    this.analysisVersion++
     if (this.debounceTimer != null) window.clearTimeout(this.debounceTimer)
     this.debounceTimer = window.setTimeout(() => void this.analyze(), 220)
   }
@@ -87,6 +89,16 @@ export class QualityPanel {
     const sources = findLocalImageReferences(markdown).map((item) => item.source)
     const assetStatus = documentId && sources.length > 0 ? await this.checkAssets(documentId, sources) : {}
     if (version !== this.analysisVersion) return
+    if (markdown.length > 24000) {
+      this.worker ??= new Worker(new URL('./quality.worker.ts', import.meta.url), { type: 'module' })
+      this.worker.onmessage = ({ data }) => {
+        if (this.analysisVersion !== data.version) return
+        this.issues = data.issues
+        this.render()
+      }
+      this.worker.postMessage({ version, markdown, language: this.language, assetStatus })
+      return
+    }
     this.issues = analyzeMarkdown(markdown, this.language, assetStatus)
     this.render()
   }
@@ -110,6 +122,7 @@ export class QualityPanel {
     const countElement = this.trigger.querySelector<HTMLElement>('.quality-count')
     if (countElement) countElement.textContent = count ? String(Math.min(count, 99)) : ''
     this.list.innerHTML = ''
+    if (this.panel.hidden) return
     if (count === 0) {
       const empty = document.createElement('div')
       empty.className = 'quality-panel-empty'

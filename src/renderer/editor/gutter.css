@@ -1,0 +1,40 @@
+.source-workbench #source-line-numbers {
+  padding: 0;
+  overflow-anchor: none;
+}
+
+.source-gutter-rail {
+  position: relative;
+  overflow: hidden;
+}
+
+#source-line-numbers .source-gutter-rail span {
+  position: absolute;
+  inset-inline: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The mirror's width is the textarea content width, excluding both padding
+   and scrollbar. Keep temporary per-line measurements out of its flow. */
+.source-workbench #source-line-mirror {
+  padding: 0;
+  contain: layout style;
+  pointer-events: none;
+}
+
+.source-gutter-probe {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+}
+
+/* Chromium lays out the entire textarea during native input. A fixed-width
+   font covering both Chinese and Latin avoids fallback on each script run.
+   All three layers must use identical wrapping and glyph metrics. */
+.platform-win32 .long-source :is(#source-editor, #source-line-mirror, #source-search-highlights) {
+  font-family: SimHei, monospace;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  line-break: anywhere;
+  text-rendering: auto;
+}

@@ -8,7 +8,6 @@ const documentStates = {
 
 export class DocumentMarkdownBuffer {
   private readonly values = new Map<string, string>()
-  private readonly previewEchoes = new Map<string, string>()
 
   load(documentId: string, markdown: string): void {
     this.values.set(documentId, markdown)
@@ -18,16 +17,8 @@ export class DocumentMarkdownBuffer {
     this.values.set(documentId, markdown)
   }
 
-  expectPreviewEcho(documentId: string, markdown: string): void {
-    this.previewEchoes.set(documentId, markdown)
-  }
-
-  updateFromPreview(documentId: string, markdown: string): boolean {
-    const echo = this.previewEchoes.get(documentId)
-    this.previewEchoes.delete(documentId)
-    if (echo === markdown) return false
+  updateFromPreview(documentId: string, markdown: string): void {
     this.values.set(documentId, markdown)
-    return true
   }
 
   forSourceMode(documentId: string | null, serializedFallback: string): string {
@@ -38,9 +29,7 @@ export class DocumentMarkdownBuffer {
     for (const documentId of this.values.keys()) {
       if (!documentIds.has(documentId)) this.values.delete(documentId)
     }
-    for (const documentId of this.previewEchoes.keys()) {
-      if (!documentIds.has(documentId)) this.previewEchoes.delete(documentId)
-    }
+
   }
 }
 
@@ -79,6 +68,8 @@ export function isCompactSidebarWidth(width: number): boolean {
 export function presentDocumentState(document: DocumentSummary, language: Language): string {
   if (document.readOnly) return language === 'en' ? 'Reference' : language === 'zh-TW' ? '參考資料' : '参考资料'
   const text = documentStates[language]
+  if (document.externalChange === 'missing') return language === 'en' ? 'File missing' : language === 'zh-TW' ? '檔案已移除' : '文件已移除'
+  if (document.externalChange === 'changed') return language === 'en' ? 'Conflict' : language === 'zh-TW' ? '外部變更衝突' : '外部修改冲突'
   if (document.dirty) return text.dirty
   return document.path ? text.saved : text.fresh
 }

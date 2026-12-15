@@ -1,0 +1,49 @@
+aside.find-replace-panel {
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  gap: 5px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--text) 10%, transparent);
+}
+.find-replace-panel .find-query { display: flex; gap: 2px; align-items: center; }
+.find-query .find-replace-field { flex: 1; min-width: 0; }
+.find-replace-panel .find-replace-field { height: 32px; min-width: 0; padding: 0 8px; }
+.find-replace-panel .find-replace-options { gap: 0; min-height: 0; }
+.find-replace-panel .find-replace-icon,
+.find-replace-panel .find-replace-option,
+.find-replace-panel .find-replace-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 27px;
+  height: 29px;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+.find-replace-panel .find-replace-counter { font-size: 11px; margin-inline: 4px; white-space: nowrap; }
+.find-replace-panel .find-replace-option.active { color: var(--accent-ink); background: var(--accent-soft); }
+.find-replace-panel .find-replace-action { padding: 0 10px; }
+.find-replace-panel .find-replace-toggle { font-size: 20px; }
+.find-replace-panel .find-replace-toggle[aria-expanded="true"] { transform: rotate(90deg); }
+.find-replace-panel .find-substitute { margin-left: 29px; }
+.find-replace-panel:not(.narrow) .find-options-toggle,
+.find-replace-panel.narrow:not(.show-options) .find-replace-options,
+.find-replace-panel .find-replace-message:empty { display: none; }
+.find-replace-panel.narrow .find-query { flex-wrap: wrap; }
+.find-replace-panel.narrow .find-replace-options { order: 10; width: 100%; justify-content: flex-end; }
+.find-replace-panel.narrow .find-replace-icon { min-width: 23px; padding: 0 3px; }
+.find-replace-panel.narrow .find-substitute { margin-left: 0; }
+.find-replace-panel .find-confirm { display: flex; justify-content: flex-end; gap: 6px; }
+.find-replace-panel .find-confirm-all { background: var(--accent-ink); color: var(--paper); }
+.find-replace-panel .find-confirm-all:hover:not(:disabled) { background: var(--accent-ink); color: var(--paper); filter: brightness(1.08); }
+.command-palette-results .command-palette-excerpt { font-size: 12px; }
+.command-palette-results .command-palette-marker { white-space: nowrap; }
+.command-palette-result .command-palette-line { color: var(--accent-ink); margin-left: 7px; font-size: 11px; }
+.command-palette-excerpt mark, .command-palette-name mark { background: var(--accent-soft); color: var(--accent-ink); }
+.command-palette .command-palette-hint { color: var(--muted); font-size: 11px; }
+.command-palette-heading kbd { margin-left: auto; color: var(--muted); font-size: 11px; }
+@media (max-width: 540px) {
+  .command-palette-results .command-palette-result { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .command-palette-results .command-palette-marker { display: none; }
+}

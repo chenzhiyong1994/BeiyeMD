@@ -31,3 +31,38 @@ test('项目主页包含下载、源码、产品截图与静态发布入口', ()
   assert.match(css, /prefers-reduced-motion/u)
   assert.equal(existsSync(resolve(root, 'docs/.nojekyll')), true)
 })
+
+test('正式版提供三种交互演示和相同版本的三种安装包', () => {
+  const html = read('docs/index.html')
+  const script = read('docs/home.js')
+  assert.doesNotMatch(html, /尚未发布|仍在开发中|Unreleased|Development preview/iu)
+  const { version } = JSON.parse(read('package.json'))
+  for (const mode of ['preview', 'source', 'diff']) {
+    assert.ok(html.includes(`data-mode="${mode}" aria-controls="demo-${mode}"`))
+    assert.ok(html.includes(`id="demo-${mode}"`))
+  }
+  assert.match(script, /ArrowLeft/u)
+  assert.match(script, /ArrowRight/u)
+  assert.match(script, /task\.checked/u)
+  const links = [...html.matchAll(/class="download-card" href="([^"]+)"/gu)].map((match) => match[1])
+  assert.equal(links.length, 3)
+  const base = `https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v${version}/`
+  assert.deepEqual(links, [
+    base + `BeiyeMD-Setup-${version}-Windows-x64.exe`,
+    base + `BeiyeMD-${version}-mac-arm64.dmg`,
+    base + `BeiyeMD-${version}-mac-x64.dmg`
+  ])
+  assert.ok(html.includes(base + 'SHA256SUMS.txt'))
+})
+
+test('主页分享图与双语 README 共用 1280 × 640 封面', () => {
+  const file = 'social/beiyemd-cover.png'
+  const png = readFileSync(resolve(root, 'docs', file))
+  assert.equal(png.readUInt32BE(16), 1280)
+  assert.equal(png.readUInt32BE(20), 640)
+  assert.ok(png.length < 1_000_000)
+  assert.ok(read('docs/index.html').includes(`property="og:image" content="https://chenzhiyong1994.github.io/BeiyeMD/${file}"`))
+  for (const doc of ['README.md', 'README_CN.md']) {
+    assert.ok(read(doc).includes('docs/' + file))
+  }
+})

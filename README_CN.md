@@ -1,103 +1,79 @@
 <div align="center">
-  <img src="resources/icon.png" width="104" alt="北页 LOGO">
-  <h1>北页 · BeiyeMD</h1>
-  <p><strong>一个更轻快的 Markdown 打开方式。</strong></p>
-  <p>快速启动、专注轻巧的本地 Markdown 阅读与编辑器。</p>
-  <p><strong>简体中文</strong> · <a href="README.md">English</a> · <a href="https://chenzhiyong1994.github.io/BeiyeMD/?lang=zh">项目主页</a></p>
+  <img src="docs/social/beiyemd-cover.png" width="100%" alt="北页 · BeiyeMD">
+  <p><strong>Markdown，打开就能写。</strong></p>
+  <p>在 Windows 和 macOS 上直接读写本地文件，无需注册或导入。</p>
   <p>
-    <img src="https://img.shields.io/badge/许可证-MIT-111111" alt="MIT 许可证">
-    <img src="https://img.shields.io/badge/Electron-34-47848F" alt="Electron 34">
-    <img src="https://img.shields.io/badge/TypeScript-5-3178C6" alt="TypeScript 5">
-    <img src="https://img.shields.io/badge/数据-本地优先-D85F42" alt="本地优先">
-    <img src="https://img.shields.io/badge/版本-1.1.4-111111" alt="BeiyeMD 1.1.4">
-    <img src="https://img.shields.io/github/v/release/chenzhiyong1994/BeiyeMD?display_name=tag&color=111111" alt="最新版本">
-    <img src="https://img.shields.io/github/stars/chenzhiyong1994/BeiyeMD?style=flat&color=111111" alt="GitHub stars">
+    <a href="#下载"><strong>下载 v2.0.0</strong></a> ·
+    <a href="#使用指南">使用指南</a> ·
+    <a href="#从源码启动">从源码启动</a> ·
+    <a href="https://chenzhiyong1994.github.io/BeiyeMD/?lang=zh">项目主页</a> ·
+    <a href="README.md">English</a>
   </p>
 </div>
 
-![北页 1.1 多文档工作区](docs/screenshots/beiyemd-workspace.png)
+## 下载
 
-<p align="center">
-  <a href="https://chenzhiyong1994.github.io/BeiyeMD/?lang=zh"><strong>访问项目主页</strong></a>
-  ·
-  <a href="https://github.com/chenzhiyong1994/BeiyeMD/releases/latest"><strong>下载 BeiyeMD 1.1.4（Windows / macOS）</strong></a>
-  ·
-  <a href="#从源码启动">从源码运行</a>
-</p>
-
-北页帮助你更轻快地查阅和编辑 Markdown 文件。快速打开本地文档，在一个专注轻巧的窗口里阅读排版、核对原文、管理多份文件；不要求导入，也不建立私有文档库。
-
-## 项目主页
-
-[访问北页项目主页](https://chenzhiyong1994.github.io/BeiyeMD/?lang=zh)，查看工作区截图、功能介绍，以及 Windows、Apple 芯片 Mac 和 Intel Mac 的下载入口。主页默认简体中文，可切换 English 并记住选择，手机上也可浏览完整截图和安装说明。
-
-主页由 **GitHub Pages** 托管，源文件位于 `docs/index.html`、`docs/home.css` 和 `docs/home.js`。这是直接维护的纯静态站，部署工作流直接上传 `docs/`，无需网站构建步骤；常规主页修改保持此部署方式，不将该目录改作应用构建输出目录。更新 `main` 分支的 `docs/` 后，[主页部署工作流](.github/workflows/pages.yml) 会自动发布；也可在 Actions 中手动运行 **Deploy project website**。仓库 Settings → Pages 的 Source 应选择 **GitHub Actions**。本地可运行 `python -m http.server 4173 --bind 127.0.0.1 --directory docs` 后访问 `http://127.0.0.1:4173`；发布新版时同步更新主页的版本号、安装包链接和校验文件链接。
-
-## 1.1.4 · 记住每份文档的阅读位置
-
-每份打开的文档现在独立记住光标与阅读进度，在 A、B 文档之间切换时自动恢复各自的位置。预览和源码模式均支持，首次查看从顶部开始；快速切换模式、新建或关闭文档也不会串用位置。安装包与统一的 SHA-256 校验文件发布在 [GitHub Releases](https://github.com/chenzhiyong1994/BeiyeMD/releases/tag/v1.1.4)。
-
-- **打开就能看，随手就能改**：不注册账号，不迁移文档，选择本地 Markdown 文件即可开始。
-- **排版和源码不割裂**：预览模式看结构，源码模式用固定行号与查找高亮定位语法。
-- **为多文档而生**：批量打开、快速切换、跨文档搜索和实时外部刷新都在一个窗口完成。
-- **更自然的 Mac 体验**：支持 Finder 打开文件、`Command` 快捷键、红黄绿窗口按钮避让和多个文件进入同一工作区。
-
-## 为什么做北页
-
-| 原则 | 实际体验 |
-| --- | --- |
-| **文件始终属于你** | 本地 Markdown 文件是唯一事实来源，没有账号、云端锁定或隐藏数据库。 |
-| **预览和源码同样重要** | 平时在干净的排版视图写作，需要排错时切到带固定行号的完整源码。 |
-| **一个窗口管理多份文档** | 打开、筛选、改名、搜索和切换文件，不必让每篇笔记都占一个窗口。 |
-| **与外部工具自然配合** | 其他编辑器或 AI 工作流修改文件后，北页会实时刷新。 |
-| **功能出现得恰到好处** | 表格和图片工具只在选中内容时出现，其余时间保持安静。 |
-
-## 功能亮点
-
-- 多选打开、拖入文件、最近文档、`Ctrl/Cmd + P` 快速打开，以及跨文档正文搜索。
-- 同一窗口内，每份打开的文档独立记住光标与阅读进度，来回切换时自动恢复；首次查看的文档从顶部开始。
-- 可拖拽调整的文档侧栏，窄态自动变为“文 / 纲”，支持标题大纲、长文件名省略，只有多文档时才显示关闭按钮。
-- 默认预览编辑，随时切换完整 Markdown 源码；切换时保留光标与阅读进度，源码区提供固定行号、可见滚动条和软换行。
-- 查找替换支持命中高亮；在预览与源码模式切换匹配时，自动滚动到对应位置并保留查找框焦点。支持大小写、全词、正则、单次替换和全部替换。
-- Markdown 质量检查：标题跳级、重复标题、未闭合代码块、表格列数、尾随空格、强调标记和缺失本地图片。
-- 表格列宽可直接拖拽，并随文档保存和恢复；同时支持增删、移动行列、对齐、等宽和按内容适配。
-- 粘贴和拖入图片时保留原始像素尺寸，自动保存到文档旁的 `assets/`，使用可迁移的相对路径，并支持拖拽缩放和左中右对齐。
-- GFM、待办列表、`==高亮==`、三语公式组件、PDF 导出和外部文件实时刷新。
-- 五款协同主题：浅色、深色、雾蓝、灰绿、深灰；浅色为纯白，深色为纯黑。
-- 默认简体中文，同时完整支持 English 与繁體中文。
-- 内置“最近更新”和“Markdown 语法速查”以只读参考资料打开，关闭时不会出现保存提示。
-- 安装 Windows 版后，可在文件夹空白处右键选择“新建 > BeiyeMD Markdown Document”直接创建 `.md` 文件。
-
-## 清晰的窗口语义
-
-| 操作入口 | 新建 | 打开 |
+| 系统 | 适用设备 | 安装包 |
 | --- | --- | --- |
-| 应用顶部的**文件**菜单 | 创建新窗口 | 多选文件并放入一个新窗口 |
-| 左侧文档栏 | 在当前窗口新增未命名文档 | 多选文件并加入当前窗口 |
+| Windows 10+ (x64) | 64 位 Intel 或 AMD 电脑 | [BeiyeMD-Setup-2.0.0-Windows-x64.exe](https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/BeiyeMD-Setup-2.0.0-Windows-x64.exe) |
+| macOS 13+（arm64） | Apple 芯片 Mac（M 系列） | [BeiyeMD-2.0.0-mac-arm64.dmg](https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/BeiyeMD-2.0.0-mac-arm64.dmg) |
+| macOS 13+（x64） | Intel 芯片 Mac | [BeiyeMD-2.0.0-mac-x64.dmg](https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/BeiyeMD-2.0.0-mac-x64.dmg) |
 
-这套规则始终一致：文档项的关闭按钮只关闭文档，系统窗口按钮才关闭窗口。
+[查看 v2.0.0 发行说明](https://github.com/chenzhiyong1994/BeiyeMD/releases/tag/v2.0.0) · [下载 SHA256SUMS.txt](https://github.com/chenzhiyong1994/BeiyeMD/releases/download/v2.0.0/SHA256SUMS.txt)
+
+Windows 版未使用商业代码签名，macOS 版**未经 Apple 公证**。首次打开时系统可能提示或拦截。请先核对下载来源和 SHA-256 校验值，Mac 用户可参阅 [macOS 安装说明](docs/macos-installation.md)。
+
+## 使用指南
+
+打开一篇 `.md`，直接在**排版**视图里修改文字。需要核对图片路径、链接或语法时，切到**源码**即可编辑完整 Markdown。界面支持简体中文、繁體中文和 English。
+
+![北页多文档工作区](docs/screenshots/beiyemd-workspace.png)
+
+### 一边查资料，一边写正文
+
+1. **打开资料。** 用侧栏的「新建」和「打开」把文件放在同一窗口。也可以点右上角 **••• 文档操作 → 打开文件夹…**，在侧栏逐层展开目录。顶部「文件」菜单的新建和打开会另开窗口。
+2. **找到段落。** 按 `Ctrl + P`（macOS 用 `Cmd + P`）搜索文件名和当前窗口已打开文档的正文。在排版视图中，按住 `Ctrl` 或 `Cmd` 点击相对 Markdown 链接，即可打开目标文档。文内的标题链接可以直接点击。
+3. **对照修改。** 选择 **••• 文档操作 → 双文档对照**，在右侧选一篇只读参考文档，单独切换预览或源码。要改参考文档，点击「交换文档」。窄窗口下两篇文档上下排列。
+
+切换文档时，北页会保留各自的草稿、光标和滚动位置。常用文件可以固定在侧栏，或在组内拖动排序。要在下次打开文件时接着读，可开启 **文件 → 记住文件阅读位置**。此选项默认关闭，关闭后会清除本机的位置记录。
+
+### 写长文
+
+- **组织章节。** 大纲会跟随阅读位置，可以折叠层级、跳到标题。长文的源码视图按需绘制可见区域附近的正文和行号，查找替换仍覆盖全文。特大文档会优先以源码打开。
+- **插入内容。** 在排版视图的空段落输入 `/`，插入标题、待办、表格、图片、代码块或公式。选中文字即可添加格式和链接。
+- **调整阅读体验。** 打开 **Aa 阅读设置**，从六种主题中选一种，调整字体、字号、行距和正文宽度，也可以开启只读模式或打字机滚动。进入专注模式后，按 `Esc` 退出。
+
+### 文件在别处改了怎么办
+
+| 当前状态 | 北页会怎样处理 |
+| --- | --- |
+| 没有未保存的修改 | 自动载入磁盘上的新内容。点击「外部更新已同步」，可逐处查看变更前后的差异。 |
+| 还有未保存的草稿 | 保留草稿。点击「磁盘版本有改动」，可逐行比较两个版本。保存前会再次核对原文件，发生冲突时可另存副本、确认覆盖或取消。 |
+| 原文件被移动或删除 | 可另存副本，或在原路径重新创建文件。 |
+
+**文件 → 保留本地崩溃恢复草稿** 默认开启。北页会定期将每份文档的最新草稿写入本机用户数据目录的 `recovery/`。异常退出后，下次启动可恢复为未保存的副本，原文件保持不变。保存、放弃修改或关闭该设置会清理相应草稿。最后几次输入可能还没写入恢复文件，请照常保存。
+
+### 分享文档
+
+从 **••• 文档操作** 导出 PDF、HTML 或 PNG 长图，也可以复制富文本。需要把源文件交给别人时，选择「打包文档与图片」。北页会新建文件夹，复制 Markdown 和本地图片，并更新副本中的图片路径。外链图片仍依赖原网址。
 
 ## 常用快捷键
 
+macOS 上请用 `Cmd` 代替 `Ctrl`，用 `Option` 代替 `Alt`。
+
 | 操作 | 快捷键 |
 | --- | --- |
-| 快速打开 | `Ctrl/Cmd + P` |
-| 查找替换 | `Ctrl/Cmd + F` |
-| 保存 | `Ctrl/Cmd + S` |
-| 插入公式 | `Ctrl/Cmd + Shift + E` |
-| 显示 / 隐藏文档侧栏 | `Ctrl/Cmd + Shift + B` |
+| 在新窗口新建 / 打开 | `Ctrl + N` / `Ctrl + O` |
+| 快速打开 / 显示或隐藏侧栏 | `Ctrl + P` / `Ctrl + Shift + B` |
+| 关闭文档 / 重开最近关闭的文件 | `Ctrl + W` / `Ctrl + Shift + T` |
+| 返回 / 前进 | `Alt + ←` / `Alt + →` |
+| 查找替换 / 切换专注模式 | `Ctrl + F` / `Ctrl + Shift + F` |
+| 保存 / 另存为 / 全部保存当前窗口的文档 | `Ctrl + S` / `Ctrl + Shift + S` / `Ctrl + Alt + S` |
+| 撤销 / 重做 | `Ctrl + Z` / `Ctrl + Shift + Z` |
+| 排版时粘贴为纯文本 / 按 Markdown 粘贴 | `Ctrl + Shift + V` / `Ctrl + Alt + V` |
+| 插入公式 / 排版时切换待办状态 | `Ctrl + Shift + E` / `Ctrl + Enter` |
 
-小白用户也可以从文档侧栏底部的“快捷操作”入口查看并直接执行。
-
-## 下载
-
-| 系统 | 适用设备 | 下载文件 |
-| --- | --- | --- |
-| Windows x64 | 常见的 64 位 Windows 电脑 | `BeiyeMD-Setup-1.1.4-Windows-x64.exe` |
-| macOS arm64 | M1、M2、M3、M4 等 Apple 芯片 Mac | `BeiyeMD-1.1.4-mac-arm64.dmg` |
-| macOS x64 | Intel 芯片 Mac | `BeiyeMD-1.1.4-mac-x64.dmg` |
-
-请从 [GitHub Releases](https://github.com/chenzhiyong1994/BeiyeMD/releases/latest) 下载，并使用同页的 `SHA256SUMS.txt` 核对文件。Windows 社区构建暂未进行商业代码签名，SmartScreen 可能要求二次确认；macOS 构建采用临时签名，**未经 Apple 公证**，首次打开时系统可能拦截。确认文件来自本项目官方 GitHub 且校验值一致后，可按 [macOS 安装与安全提示](docs/macos-installation.md) 操作。
+重新打开已关闭的文件会读取当前磁盘内容。已放弃的修改和从未保存的文档无法通过这个操作找回。
 
 ## 从源码启动
 
@@ -110,19 +86,11 @@ npm ci
 npm run dev
 ```
 
-构建生产代码，或生成当前平台安装包：
-
-```bash
-npm run build
-npm run dist
-```
-
 ## 验证
 
 ```bash
-npm run check:workspace-ui
 npm test
-npm run legal:notices
+npm run check:workspace-ui
 npx tsc -p tsconfig.main.json --noEmit
 npx tsc -p tsconfig.preload.json --noEmit
 npx tsc -p tsconfig.renderer.json --noEmit
@@ -130,24 +98,16 @@ npm run build
 npm run check:find-replace-ui
 ```
 
-`npm test` 运行 `tests/` 下的自动化测试；`check:workspace-ui` 通过读取源码检查工作区结构，不启动应用。`check:find-replace-ui` 会启动 Electron，需要先完成 `npm run build`，并在可运行桌面应用的环境中执行；它使用临时用户数据目录，涵盖查找定位、多文档位置恢复、预览 / 源码切换、新建、关闭、保存和语言切换。
+`check:workspace-ui` 静态检查工作区结构。最后一步需要桌面环境，使用临时用户数据目录启动构建后的应用。依赖变化后运行 `npm run legal:notices`，核对两份第三方声明。详见[验证指南](AGENTS.md#最小验证)。
 
-`legal:notices` 会重新生成两份第三方声明文件；依赖变更后需运行并核对生成差异。按改动范围选择验证的入口见 [AGENTS.md](AGENTS.md#最小验证)。
+如需检查性能，运行桌面检查时设置 `BEIYEMD_BENCHMARK=1` 可测量源码输入耗时。构建后运行 `node scripts/check-workspace-performance.mjs` 可测量启动和切换耗时，观察反复打开、关闭文档时的内存变化。
 
 ## 打包与发布
 
-本地打包使用 `npm run dist`；指定平台时，在 Windows 上运行 `npm run dist:win` 生成 x64 安装器，在 macOS 上运行 `npm run dist:mac` 生成 arm64 和 x64 DMG，也可使用 `dist:mac:arm64` 或 `dist:mac:x64` 只构建一种架构。产物输出到 `release/`。这些脚本已依次包含 `legal:notices`、应用构建和打包，无需另行重复前置命令；具体配置见 [package.json](package.json) 和 [electron-builder.yml](electron-builder.yml)。
+`npm run dist` 会生成第三方声明、构建应用并打包到 `release/`。Windows 使用 `npm run dist:win` 生成 x64 安装包，macOS 使用 `npm run dist:mac` 生成两种架构的 DMG。也可用 `npm run dist:mac:arm64` 或 `npm run dist:mac:x64` 单独构建。详见[打包配置](electron-builder.yml)。
 
-[Release 工作流](.github/workflows/release.yml) 先运行测试、工作区源码检查、第三方声明生成、类型检查与构建，再在对应系统上打包并检查产物。推送 `v*` 标签会触发该流程，标签对应的发行说明需位于 `docs/releases/<标签名>.md`；双平台构建成功后，工作流生成 `SHA256SUMS.txt` 并发布安装包及校验文件。在 Actions 中针对分支手动运行 **Release** 只生成构建产物；创建 GitHub Release 的任务仅在 `refs/tags/v*` 上执行。
+推送 `v*` 标签会触发[发布工作流](.github/workflows/release.yml)，使用 `docs/releases/<标签名>.md` 作为发行说明，发布安装包和 `SHA256SUMS.txt`。在分支上手动运行只生成构建产物。`main` 上的 `docs/` 变更由 [Pages 工作流](.github/workflows/pages.yml) 单独发布。
 
-## 项目边界
+## 许可
 
-北页刻意保持为本地桌面编辑器，不提供账号、云同步、协作编辑、知识库数据库、Slides 或隐藏版本历史。目标不是把文件收进另一套系统，而是把基于文件的 Markdown 工作流做到足够顺手。
-
-## 参与贡献
-
-欢迎提交 Issue 和边界清晰的 Pull Request。请说明要改善的用户工作流，保持不同平台上的行为一致，并在提交前按 [AGENTS.md](AGENTS.md#最小验证) 完成改动范围对应的验证。
-
-## 许可与致谢
-
-北页自身采用 [MIT License](LICENSE)。Milkdown、Electron、KaTeX 等独立开源组件的许可证原文由锁定依赖自动汇总在 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)；Electron 随附的 Chromium / Node 许可集合见 [ELECTRON_THIRD_PARTY_NOTICES.html](ELECTRON_THIRD_PARTY_NOTICES.html)。两份文件都会随安装包分发。
+北页采用 [MIT 许可证](LICENSE)。安装包中包含[第三方依赖许可](THIRD_PARTY_NOTICES.txt)和构建时生成的 Electron 组件许可文件 `ELECTRON_THIRD_PARTY_NOTICES.html`。

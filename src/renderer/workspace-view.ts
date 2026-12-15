@@ -1,4 +1,5 @@
 import type { DesktopPlatform, DocumentSummary, Language } from '../shared/contracts'
+import { actionText } from './document-actions'
 import { copyFor } from './workspace-copy'
 import { countMarkdownWords, filterDocuments, isCompactSidebarWidth, presentDocumentState } from './workspace-model'
 
@@ -70,6 +71,11 @@ export class WorkspaceView {
   readonly elements: WorkspaceElements
   private language: Language = 'zh-CN'
   private compact = false
+  private previousText?: string
+  private previousCount = 0
+  private documentKey = ''
+  private wordWorker?: Worker
+  private revision = 0
 
   constructor(root: HTMLElement, platform: DesktopPlatform = window.electronAPI.platform) {
     const primaryModifier = platform === 'darwin' ? '⌘' : 'Ctrl'
@@ -107,21 +113,30 @@ export class WorkspaceView {
         <section id="workspace" class="writing-workspace">
           <header id="titlebar" class="document-bar">
             <div class="document-identity">
-              <div class="document-statusline"><span id="document-kind"></span><span class="meta-divider"></span><span id="document-state"></span><span class="meta-divider"></span><span id="document-word-count"></span></div>
               <div class="document-name-editor"><button id="current-document-name" type="button"><span id="current-document-name-text"></span>${icons.pencil}</button><input id="document-name-input" type="text" maxlength="180" autocomplete="off" spellcheck="false" hidden></div>
+              <span id="document-state" role="status"></span>
             </div>
             <div class="document-tools">
-              <button id="quality-check-btn" class="quality-trigger" type="button" aria-expanded="false">${icons.check}<span id="quality-check-label"></span><span class="quality-count"></span></button>
+              <button class="bar-icon" id="search-current" type="button">${icons.search}</button>
               <div id="mode-switch" class="mode-switch" role="group">
                 <button id="preview-mode-btn" class="active" type="button" aria-pressed="true">${icons.preview}<span id="preview-mode-label"></span></button>
                 <button id="markdown-mode-btn" type="button" aria-pressed="false">${icons.source}<span id="markdown-mode-label"></span></button>
               </div>
+              <button class="bar-icon" id="reader-options" aria-haspopup="dialog" aria-expanded="false" type="button">Aa</button>
+              <button class="bar-icon" id="focus-mode" aria-pressed="false" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4m6 0h4v4m0 6v4h-4m-6 0H3v-4"/></svg></button>
             </div>
           </header>
           <div id="content-shell" class="document-canvas">
             <main id="editor"></main>
             <div id="source-editor-shell" class="source-workbench"><div id="source-line-numbers" aria-hidden="true"></div><div id="source-search-layer" aria-hidden="true"><div id="source-search-highlights"></div></div><textarea id="source-editor" wrap="soft" spellcheck="false"></textarea><div id="source-line-mirror" aria-hidden="true"></div></div>
           </div>
+          <footer class="status-strip">
+            <span id="document-kind"></span>
+            <span id="document-word-count"></span><span id="reading-time"></span>
+            <span id="selection-count"></span>
+            <span id="reading-progress"></span>
+            <button id="quality-check-btn" class="quality-trigger" type="button" aria-expanded="false">${icons.check}<span id="quality-check-label"></span><span class="quality-count"></span></button>
+          </footer>
         </section>
       </div>`
 
@@ -158,6 +173,8 @@ export class WorkspaceView {
     this.elements.resizeHandle.setAttribute('aria-label', text.resizeSidebar)
     this.elements.source.setAttribute('aria-label', text.sourceLabel)
     this.elements.modeSwitch.setAttribute('aria-label', text.editorModes)
+    this.labelButton(this.elements.previewMode, text.preview)
+    this.labelButton(this.elements.markdownMode, text.markdown)
     this.elements.previewLabel.textContent = text.preview
     this.elements.markdownLabel.textContent = text.markdown
     this.elements.qualityCheckLabel.textContent = text.markdownCheck
@@ -174,6 +191,7 @@ export class WorkspaceView {
   }
 
   setCompact(compact: boolean): void {
+    if (this.compact === compact) return
     this.compact = compact
     document.body.classList.toggle('sidebar-compact', compact)
     this.setLanguage(this.language)
@@ -213,20 +231,46 @@ export class WorkspaceView {
     this.elements.sourceShell.classList.toggle('visible', !preview)
   }
 
-  setHeader(document: DocumentSummary | undefined, dirty: boolean, markdown: string): void {
-    const text = copyFor(this.language)
-    this.elements.documentKind.textContent = document?.name.split('.').pop()?.toUpperCase() || text.fileType
+  setState(document: DocumentSummary | undefined, dirty: boolean): void {
     const stateDocument = document ? { ...document, dirty } : undefined
     this.elements.documentState.textContent = stateDocument ? presentDocumentState(stateDocument, this.language) : ''
     this.elements.documentState.classList.toggle('is-dirty', dirty)
-    this.elements.wordCount.textContent = text.wordCount.replace('{count}', String(countMarkdownWords(markdown)))
+  }
+
+  setHeader(document: DocumentSummary | undefined, dirty: boolean, markdown: string): void {
+    const text = copyFor(this.language)
+    this.elements.documentKind.textContent = document?.name.split('.').pop()?.toUpperCase() || text.fileType
+    this.setState(document, dirty)
+    if (this.previousText !== markdown) {
+      this.previousText = markdown
+      const revision = ++this.revision
+      if (markdown.length > 24000 && typeof Worker !== 'undefined') {
+        this.wordWorker ??= new Worker(new URL('./word-count.worker.ts', import.meta.url), { type: 'module' })
+        this.wordWorker.onmessage = ({ data }) => {
+          if (data.revision !== this.revision) return
+          this.previousCount = data.count
+          this.updateCount()
+        }
+        this.wordWorker.postMessage({ markdown, revision })
+      } else this.previousCount = countMarkdownWords(markdown)
+    }
+    this.updateCount()
     this.elements.documentNameText.textContent = document?.name ?? text.newDocument
     this.elements.documentName.disabled = Boolean(document?.readOnly)
     this.elements.documentName.title = document?.readOnly ? text.reference : `${text.renameDocument}${document?.path ? ` · ${document.path}` : ''}`
   }
 
+  private updateCount(): void {
+    const text = copyFor(this.language)
+    this.elements.wordCount.textContent = text.wordCount.replace('{count}', this.previousCount.toLocaleString(this.language))
+    byText(this.elements.appShell, 'reading-time', this.previousCount ? text.minutes.replace('{count}', String(Math.ceil(this.previousCount / (this.language === 'en' ? 220 : 400)))) : '')
+  }
+
   renderDocuments(documents: readonly DocumentSummary[], activeId: string | null): void {
     const text = copyFor(this.language)
+    const key = JSON.stringify([this.language, this.elements.filter.value, activeId, documents])
+    if (key === this.documentKey) return
+    this.documentKey = key
     const visible = filterDocuments(documents, this.elements.filter.value)
     this.elements.documentCount.textContent = String(documents.length).padStart(2, '0')
     this.elements.clearFilter.hidden = this.elements.filter.value.length === 0
@@ -261,7 +305,15 @@ export class WorkspaceView {
       meta.textContent = `${folderName(item.path)}${item.path ? ' · ' : ''}${presentDocumentState(item, this.language)}`
       copy.append(name, meta)
       open.append(marker, copy)
-      row.append(open)
+      row.draggable = true
+      const pin = document.createElement('button')
+      pin.type = 'button'
+      pin.className = 'document-pin'
+      pin.dataset.pin = item.id
+      pin.setAttribute('aria-pressed', String(!!item.pinned))
+      this.labelButton(pin, item.pinned ? actionText[this.language].unpin : actionText[this.language].pin)
+      pin.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 3 8 8-3 1-4 4-1-4-4-1 4-4zM8 12l-5 5"/></svg>'
+      row.append(open, pin)
       if (documents.length > 1) {
         const close = document.createElement('button')
         close.type = 'button'
@@ -284,6 +336,8 @@ export class WorkspaceView {
   showToast(message: string): void {
     const toast = document.createElement('div')
     toast.className = 'asset-toast'
+    document.querySelector('.asset-toast')?.remove()
+    toast.setAttribute('role', 'status')
     toast.textContent = message
     document.body.append(toast)
     window.setTimeout(() => toast.classList.add('leaving'), 1800)

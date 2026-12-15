@@ -15,8 +15,12 @@ import { makeMarkdownImagePathsPortable, resolveMarkdownImagePaths } from './edi
 import { MarkdownEditor } from './editor/markdown-editor'
 import { encodeImageLayout } from './editor/markdown-presentation'
 import type { QualityIssue } from './editor/markdown-quality'
-import { OutlinePanel, type OutlineHeading } from './editor/outline-panel'
+import { extractOutline, OutlinePanel, type OutlineHeading } from './editor/outline-panel'
 import { QualityPanel } from './editor/quality-panel'
+import { SourceGutter } from './editor/source-gutter'
+import { SourceHistory } from './editor/source-history'
+import { LongSource, getLongSource } from './editor/long-source'
+import { beforePreviewRefresh, beforeSourceRefresh } from './editor/refresh-anchor'
 import { TableToolbar } from './editor/table-toolbar'
 import {
   captureRelativeViewAnchor,
@@ -26,7 +30,15 @@ import {
 import { applyTheme, loadSavedTheme } from './themes/theme-manager'
 import { copyFor } from './workspace-copy'
 import { DocumentMarkdownBuffer, isCompactSidebarWidth, normalizeSidebarWidth } from './workspace-model'
+import { WritingTools } from './editor/writing-tools'
+import { DocumentActions, actionText, type DocumentAction } from './document-actions'
+import { FolderBrowser } from './document-folder'
+import { ExternalChanges } from './external-changes'
+import { ReferencePane } from './reference-pane'
+import { ReadingControls } from './reading-controls'
 import { WorkspaceView, type EditorMode, type SidebarView } from './workspace-view'
+
+type Visit = { id: string; anchor: RelativeViewAnchor }
 
 const SIDEBAR_WIDTH_KEY = 'beiyemd-sidebar-width'
 const SIDEBAR_HIDDEN_KEY = 'beiyemd-file-panel-hidden'
@@ -34,6 +46,18 @@ const SIDEBAR_HIDDEN_KEY = 'beiyemd-file-panel-hidden'
 export class WorkspaceController {
   private readonly api: ElectronAPI
   private readonly view: WorkspaceView
+  private readonly actions: DocumentActions
+  private readonly folder: FolderBrowser
+  private readonly reference: ReferencePane
+  private readonly external: ExternalChanges
+  private readonly past: Visit[] = []
+  private readonly future: Visit[] = []
+  private navigation?: { visit: Visit; previous: Visit; forward: boolean }
+  private pendingLink?: { id: string; anchor: string }
+  private writing?: WritingTools
+  private readonly reading: ReadingControls
+  private readonly sourceHistory: SourceHistory
+  private readonly longSource: LongSource
   private language: Language = 'zh-CN'
   private mode: EditorMode = 'preview'
   private sidebarView: SidebarView = 'documents'
@@ -43,14 +67,18 @@ export class WorkspaceController {
   private readonly cleanMarkdown = new Map<string, string>()
   private readonly documentAnchors = new Map<string, RelativeViewAnchor>()
   private readonly markdownBuffer = new DocumentMarkdownBuffer()
-  private applyingMarkdown = false
+  private previewChanged = false
+  private pendingDomInput = false
+  private editTimer?: number
+  private checkpointTimer?: number
+  private ready = false
   private pendingDocument: DocumentPayload | null = null
   private sidebarHidden = localStorage.getItem(SIDEBAR_HIDDEN_KEY) === '1'
-  private sidebarWidth = Number.parseFloat(localStorage.getItem(SIDEBAR_WIDTH_KEY) ?? '') || 258
+  private sidebarWidth = Number.parseFloat(localStorage.getItem(SIDEBAR_WIDTH_KEY) ?? '') || 286
   private resizePointer: number | null = null
   private resizingWithMouse = false
   private dragDepth = 0
-  private lineNumberFrame = 0
+  private readonly gutter: SourceGutter
   private editor: MarkdownEditor | null = null
   private search: FindReplacePanel | null = null
   private palette: CommandPalette | null = null
@@ -62,12 +90,36 @@ export class WorkspaceController {
   constructor(root: HTMLElement, api: ElectronAPI) {
     this.api = api
     this.view = new WorkspaceView(root, api.platform)
+    const { source, sourceLineNumbers, sourceMirror, sourceSearchHighlights } = this.view.elements
+    this.sourceHistory = new SourceHistory(source)
+    this.longSource = new LongSource(this.view.elements.sourceShell, () => this.onSourceChange())
+    this.actions = new DocumentActions(api, this.view.elements, () => this.snapshot(),
+      kind => void this.performAction(kind), forward => void this.travel(forward), text => this.view.showToast(text))
+    this.reading = new ReadingControls(this.view.elements, () => this.search?.show(), () => {
+      if (this.editTimer !== undefined) this.flushEdit()
+      this.writing?.hide()
+      this.tableTools?.hide()
+      this.imageTools?.hide()
+      this.search?.hide()
+      this.updateHeader()
+    })
+    this.gutter = new SourceGutter(source, sourceLineNumbers, sourceMirror, sourceSearchHighlights)
+    this.folder = new FolderBrowser(this.view.elements, api, () => this.snapshot(), text => this.view.showToast(text))
+    this.reference = new ReferencePane(this.view.elements.editor, api, () => this.snapshot(),
+      (content, mount) => this.editor?.renderReference(content, mount))
+    this.external = new ExternalChanges(this.view.elements, api, () => this.currentMarkdown(),
+      line => this.goToIssue({ line, column: 1 }), () => void this.saveAs())
   }
 
   async start(): Promise<void> {
     this.subscribeToHost()
     this.language = await this.api.getLanguage()
     this.view.setLanguage(this.language)
+    this.reading.setLanguage(this.language)
+    this.actions.setLanguage(this.language)
+    this.folder.setLanguage(this.language)
+    this.reference.setLanguage(this.language)
+    this.external.setLanguage(this.language)
     this.applySidebarWidth(this.sidebarWidth)
     this.view.setSidebarVisible(!this.sidebarHidden)
     this.view.setSidebarView(this.sidebarView)
@@ -77,7 +129,7 @@ export class WorkspaceController {
       editor: this.view.elements.source,
       highlights: this.view.elements.sourceSearchHighlights
     })
-    this.outline = new OutlinePanel(this.view.elements.outlineList, this.language, (heading) => this.goToHeading(heading))
+    this.outline = new OutlinePanel(this.view.elements.outlineList, this.language, (heading) => { this.recordVisit(); this.goToHeading(heading) }, getLongSource)
     this.quality = new QualityPanel(
       this.view.elements.qualityCheck,
       this.language,
@@ -88,16 +140,19 @@ export class WorkspaceController {
     )
     this.palette = new CommandPalette(
       this.language,
-      () => this.api.getCommandPaletteData(),
+      async () => {
+        if (this.editTimer !== undefined) this.flushEdit()
+        return this.api.getCommandPaletteData()
+      },
       () => this.snapshot(),
       (documentId, snapshot) => this.api.activateDocument(documentId, snapshot),
       (path, snapshot) => this.api.openRecentDocument(path, snapshot),
-      (query) => this.search?.show(query)
+      (query: string, occurrence = 0) => this.search?.show(query, false, occurrence)
     )
     this.editor = new MarkdownEditor({
       root: this.view.elements.editor,
-      openExternal: (url) => this.api.openExternal(url),
-      onChange: (markdown) => this.onPreviewChange(markdown)
+      openExternal: (url) => void this.followLink(url),
+      onChange: () => this.onPreviewChange()
     })
     await this.editor.create()
     this.tableTools = new TableToolbar(this.view.elements.editor, this.language)
@@ -107,6 +162,12 @@ export class WorkspaceController {
       () => this.activeId ? this.api.chooseImageAsset(this.activeId, this.snapshot()) : Promise.resolve(null),
       (source) => this.activeId ? this.api.revealImageAsset(this.activeId, source) : Promise.resolve(false)
     )
+    this.writing = new WritingTools({
+      root: this.view.elements.editor, editor: this.editor, language: this.language,
+      chooseImage: () => this.activeId ? this.api.chooseImageAsset(this.activeId, this.snapshot()) : Promise.resolve(null),
+      notify: message => this.view.showToast(message), documentPath: () => this.activeDocument()?.path ?? null
+    })
+    this.ready = true
     this.bindInterface()
     this.updatePlaceholder()
 
@@ -121,47 +182,77 @@ export class WorkspaceController {
   }
 
   private subscribeToHost(): void {
+    this.api.onHistory((redo) => {
+      const target = document.activeElement
+      if (target === this.view.elements.source) this.sourceHistory.travel(redo)
+      else if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        document.execCommand(redo ? 'redo' : 'undo')
+      } else if (!this.isReadOnly() && this.mode === 'markdown') (getLongSource() ?? this.sourceHistory).travel(redo)
+      else if (!this.isReadOnly()) redo ? this.editor?.redo() : this.editor?.undo()
+    })
+    this.api.onFlushDraft(() => this.snapshot())
     this.api.onDocumentOpened((payload) => this.openDocument(payload))
     this.api.onDocumentsChanged((payload) => this.updateDocuments(payload))
-    this.api.onDocumentChanged(({ id, content }) => {
+    this.api.onDocumentChanged(({ id, content, previousContent }) => {
+      this.external.changed(id, previousContent, content)
+      this.reference.changed(id)
+      this.cleanMarkdown.set(id, content)
       if (id !== this.activeId) return
-      this.markdownBuffer.load(id, content)
-      this.setDirty(false)
-      this.applyMarkdown(content)
-    })
-    this.api.onDocumentSaved(({ id }) => {
-      if (id === this.activeId) {
-        this.cleanMarkdown.set(id, this.currentMarkdown())
-        this.setDirty(false)
+      const current = this.currentMarkdown()
+      // A keystroke may race the file watcher's read. Do not replace an intervening edit.
+      if (this.dirty && current !== previousContent) {
+        void this.api.updateDocumentDraft({ id, content: current, dirty: true })
+        return
       }
+      const anchor = this.captureModeAnchor()
+      const { editor, source } = this.view.elements
+      const restore = this.mode === 'preview' ? beforePreviewRefresh(editor)
+        : getLongSource()?.beforeRefresh() ?? beforeSourceRefresh(source, this.gutter)
+      this.clearEditTimers()
+      this.markdownBuffer.load(id, content)
+      this.dirty = false
+      this.applyMarkdown(content)
+      this.restoreModeAnchor(this.mode, anchor, false)
+      restore()
+      this.search?.refresh()
+    })
+    this.api.onDocumentSaved(({ id, content }) => {
+      this.reference.changed(id)
+      this.cleanMarkdown.set(id, content)
+      if (id !== this.activeId) return
+      if (this.mode === 'preview') this.editor?.finishHistoryGroup()
+      else if (!getLongSource()) this.sourceHistory.activate(id)
+      const latest = this.currentMarkdown()
+      const changed = !markdownContentsEqual(latest, content)
+      this.setDirty(changed)
+      if (changed) void this.api.updateDocumentDraft({ id, content: latest, dirty: true })
+      this.updateHeader(latest)
     })
     this.api.onSetLanguage((language) => this.setLanguage(language))
     this.api.onSetTheme((theme) => applyTheme(theme))
     this.api.onSearch(() => this.search?.show())
     this.api.onQuickOpen(() => void this.palette?.show())
-    this.api.onMathModal(() => this.editor?.showMath())
+    this.api.onMathModal(() => { if (!this.isReadOnly()) this.editor?.showMath() })
     this.api.onToggleFilePanel(() => this.toggleSidebar())
     this.api.onMenuCloseDocument(() => {
       if (this.activeId) void this.closeDocument(this.activeId)
     })
     this.api.onMenuSave(() => void this.save())
     this.api.onMenuSaveAs(() => void this.saveAs())
-    this.api.onMenuExportPDF(() => {
-      this.setMode('preview')
-      void this.api.exportPDF()
-    })
+    this.api.onMenuExportPDF(() => void this.exportPdf())
   }
 
   private bindInterface(): void {
     const element = this.view.elements
+    element.appShell.addEventListener('input', event => {
+      if (!(event.target as Element).closest('.ProseMirror, .cm-content')) return
+      this.pendingDomInput = true
+      queueMicrotask(() => { this.pendingDomInput = false })
+    }, true)
     element.previewMode.addEventListener('click', () => this.setMode('preview'))
     element.markdownMode.addEventListener('click', () => this.setMode('markdown'))
     element.source.addEventListener('input', () => this.onSourceChange())
-    element.source.addEventListener('scroll', () => {
-      element.sourceLineNumbers.scrollTop = element.source.scrollTop
-      element.sourceSearchHighlights.style.transform = `translateY(${-element.source.scrollTop}px)`
-    }, { passive: true })
-    new ResizeObserver(() => this.updateLineNumbers()).observe(element.source)
+    element.source.addEventListener('scroll', () => this.gutter.syncScroll(), { passive: true })
 
     element.documentsTab.addEventListener('click', () => this.setSidebarView('documents'))
     element.outlineTab.addEventListener('click', () => this.setSidebarView('outline'))
@@ -215,6 +306,12 @@ export class WorkspaceController {
       if (!element.shortcutsPanel.hidden && !target.closest('#shortcuts-panel, #shortcuts-toggle')) this.view.setShortcutsOpen(false)
     })
     document.addEventListener('keydown', (event) => {
+      if (event.isComposing || event.defaultPrevented) return
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'h' && !this.isReadOnly()) {
+        event.preventDefault()
+        this.search?.show(undefined, true)
+        return
+      }
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLocaleLowerCase() === 'p') {
         event.preventDefault()
         void this.palette?.show()
@@ -242,35 +339,45 @@ export class WorkspaceController {
     return this.documents.find((document) => document.id === this.activeId)
   }
 
+  // Native input may be followed by a save or switch in the very same task,
+  // before the editor has converted the DOM mutation into a transaction.
+  private flushPendingInput(): void {
+    if (!this.pendingDomInput) return
+    this.pendingDomInput = false
+    if (this.mode === 'preview') this.editor?.flushDOM()
+    else getLongSource()?.flushDOM()
+  }
+
   private currentMarkdown(): string {
-    if (this.mode === 'markdown') return this.view.elements.source.value
-    const serialized = makeMarkdownImagePathsPortable(this.editor?.markdown() ?? '', this.activeDocument()?.path)
-    return this.markdownBuffer.forSourceMode(this.activeId, serialized)
+    this.flushPendingInput()
+    if (this.mode === 'markdown') return getLongSource()?.value ?? this.view.elements.source.value
+    if (this.previewChanged && this.activeId && this.editor) {
+      const markdown = makeMarkdownImagePathsPortable(this.editor.markdown(), this.activeDocument()?.path)
+      this.markdownBuffer.updateFromPreview(this.activeId, markdown)
+      this.previewChanged = false
+    }
+    return this.markdownBuffer.forSourceMode(this.activeId, '')
   }
 
   private isReadOnly(): boolean {
-    return Boolean(this.activeDocument()?.readOnly)
+    return this.reading.locked || Boolean(this.activeDocument()?.readOnly)
   }
 
   private snapshot(): DocumentSnapshot | undefined {
-    return this.activeId ? { id: this.activeId, content: this.currentMarkdown(), dirty: this.dirty } : undefined
+    if (!this.activeId || !this.ready) return undefined
+    this.api.rememberPosition(this.activeId, this.captureModeAnchor())
+    const content = this.currentMarkdown()
+    return { id: this.activeId, content, dirty: !markdownContentsEqual(content, this.cleanMarkdown.get(this.activeId) ?? '') }
   }
 
-  private replaceEditorMarkdown(markdown: string, path = this.activeDocument()?.path): void {
-    this.applyingMarkdown = true
-    try {
-      this.editor?.replaceMarkdown(markdown)
-      if (this.activeId) {
-        const serialized = makeMarkdownImagePathsPortable(this.editor?.markdown() ?? '', path)
-        this.markdownBuffer.expectPreviewEcho(this.activeId, serialized)
-      }
-    } finally {
-      this.applyingMarkdown = false
-    }
+  private replaceEditorMarkdown(markdown: string): void {
+    this.previewChanged = false
+    if (this.activeId) this.editor?.activateDocument(this.activeId, markdown)
   }
 
   private updateDocuments(payload: DocumentsPayload): void {
     this.documents = payload.documents
+    this.actions.sync(this.documents)
     const documentIds = new Set(payload.documents.map((document) => document.id))
     for (const id of this.cleanMarkdown.keys()) {
       if (!documentIds.has(id)) this.cleanMarkdown.delete(id)
@@ -279,91 +386,147 @@ export class WorkspaceController {
       if (!documentIds.has(id)) this.documentAnchors.delete(id)
     }
     this.markdownBuffer.retain(documentIds)
+    this.editor?.retainDocuments(documentIds)
+    this.sourceHistory.retain(documentIds)
+    this.longSource.retain(documentIds)
+    this.external.retain(documentIds)
+    this.syncReaders()
     // The list arrives before the content. Keep activeId tied to the displayed
     // document until openDocument can capture its position and replace it.
-    this.dirty = this.activeDocument()?.dirty ?? this.dirty
+    if (this.editTimer === undefined) this.dirty = this.activeDocument()?.dirty ?? this.dirty
     this.renderDocuments()
     this.updateHeader()
   }
 
+  private syncReaders(): void {
+    const active = this.activeDocument()
+    this.folder.select(active?.path ?? null)
+    this.reference.sync(this.documents, this.activeId)
+    this.external.sync(active)
+  }
+
   private openDocument(payload: DocumentPayload): void {
-    if (!this.editor) {
+    if (!this.ready) {
       this.pendingDocument = payload
       return
     }
+    this.writing?.hide()
     if (this.activeId && this.activeDocument()) {
       this.documentAnchors.set(this.activeId, this.captureModeAnchor())
+      if (payload.id !== this.activeId && !this.navigation) this.recordVisit()
     }
-    const anchor = this.documentAnchors.get(payload.id) ?? { cursorRatio: 0, scrollRatio: 0 }
+    const anchor = this.documentAnchors.get(payload.id) ?? payload.position ?? { cursorRatio: 0, scrollRatio: 0 }
+    this.clearEditTimers()
+    this.previewChanged = false
     this.activeId = payload.id
     this.dirty = payload.dirty
     this.markdownBuffer.load(payload.id, payload.content)
-    if (!payload.dirty) this.cleanMarkdown.set(payload.id, payload.content)
+    this.cleanMarkdown.set(payload.id, payload.savedContent ?? (payload.dirty ? '' : payload.content))
     this.tableTools?.hide()
     this.imageTools?.hide()
+    if (payload.content.length > 1_500_000 && this.mode === 'preview') {
+      this.mode = 'markdown'
+      this.view.setMode(this.mode)
+      this.view.showToast(copyFor(this.language).largeFile)
+    }
     this.applyMarkdown(payload.content, payload.path)
+    this.syncReaders()
     this.renderDocuments()
-    this.updateHeader(payload.content)
     this.search?.refresh()
     this.restoreModeAnchor(this.mode, anchor, false)
+    if (this.navigation?.visit.id === payload.id) this.finishNavigation()
+    if (this.pendingLink) {
+      const link = this.pendingLink
+      this.pendingLink = undefined
+      if (link.id === payload.id) this.followAnchor(link.anchor)
+    }
   }
 
   private applyMarkdown(markdown: string, path = this.activeDocument()?.path): void {
     this.view.elements.editor.classList.toggle('is-empty-document', markdown.trim().length === 0)
     if (this.mode === 'markdown') {
-      this.view.elements.source.value = markdown
-      this.updateLineNumbers()
+      this.loadSource(markdown)
     } else {
-      this.replaceEditorMarkdown(resolveMarkdownImagePaths(markdown, path), path)
+      this.replaceEditorMarkdown(resolveMarkdownImagePaths(markdown, path))
     }
-    this.outline?.setContent(markdown)
+    if (this.sidebarView === 'outline') this.outline?.setContent(markdown, this.activeId)
     this.quality?.schedule()
     this.updateHeader(markdown)
     requestAnimationFrame(() => this.updatePlaceholder())
   }
 
-  private onPreviewChange(markdown: string): void {
-    if (this.applyingMarkdown || !this.activeId || this.isReadOnly()) return
-    const portable = makeMarkdownImagePathsPortable(markdown, this.activeDocument()?.path)
-    if (!this.markdownBuffer.updateFromPreview(this.activeId, portable)) return
-    const baseline = this.cleanMarkdown.get(this.activeId)
-    const dirty = baseline === undefined || !markdownContentsEqual(portable, baseline)
-    this.view.elements.editor.classList.toggle('is-empty-document', portable.trim().length === 0)
-    this.setDirty(dirty)
-    this.updateHeader(portable)
-    this.outline?.setContent(portable)
-    this.quality?.schedule()
-    this.search?.refresh()
-    void this.api.updateDocumentDraft({ id: this.activeId, content: portable, dirty })
+  private loadSource(text: string): void {
+    if (!this.activeId) return
+    const source = this.view.elements.source
+    if (this.longSource.activate(this.activeId, text, this.isReadOnly())) {
+      source.value = ''
+      return
+    }
+    source.value = text
+    this.sourceHistory.activate(this.activeId)
+    this.updateLineNumbers()
+  }
+
+  private onPreviewChange(): void {
+    if (!this.activeId || this.mode !== 'preview' || this.isReadOnly()) return
+    this.previewChanged = true
+    this.queueEdit()
   }
 
   private onSourceChange(): void {
-    if (!this.activeId || this.isReadOnly()) return
-    const markdown = this.view.elements.source.value
-    this.markdownBuffer.updateFromSource(this.activeId, markdown)
-    const baseline = this.cleanMarkdown.get(this.activeId)
-    const dirty = baseline === undefined || !markdownContentsEqual(markdown, baseline)
-    this.updateLineNumbers()
-    this.setDirty(dirty)
-    this.updateHeader(markdown)
-    this.outline?.setContent(markdown)
+    if (!this.activeId || this.mode !== 'markdown' || this.isReadOnly()) return
+    if (!getLongSource()) this.updateLineNumbers()
+    this.queueEdit()
+  }
+
+  private queueEdit(): void {
+    if (!this.activeId) return
+    if (this.editTimer === undefined) this.api.markDocumentDirty(this.activeId)
+    this.setDirty(true)
+    if (this.mode === 'preview') this.view.elements.editor.classList.remove('is-empty-document')
+    window.clearTimeout(this.editTimer)
+    this.editTimer = window.setTimeout(() => this.flushEdit(), 140)
+    // Bound recovery lag even during continuous typing. Saving and switching read the live state directly.
+    this.checkpointTimer ??= window.setTimeout(() => this.flushEdit(), 1300)
+  }
+
+  private clearEditTimers(): void {
+    window.clearTimeout(this.editTimer)
+    window.clearTimeout(this.checkpointTimer)
+    this.editTimer = this.checkpointTimer = undefined
+  }
+
+  private flushEdit(): void {
+    this.clearEditTimers()
+    const snapshot = this.snapshot()
+    if (!snapshot || this.isReadOnly()) return
+    this.setDirty(snapshot.dirty)
+    this.view.elements.editor.classList.toggle('is-empty-document', !snapshot.content.trim())
+    this.updateHeader(snapshot.content)
+    if (this.activeDocument()?.externalChange) this.external.sync(this.activeDocument())
+    if (this.sidebarView === 'outline') this.outline?.setContent(snapshot.content, this.activeId)
     this.quality?.schedule()
     this.search?.refresh()
-    void this.api.updateDocumentDraft({ id: this.activeId, content: markdown, dirty })
+    void this.api.updateDocumentDraft(snapshot)
   }
 
   private setDirty(dirty: boolean): void {
-    this.dirty = dirty
     const active = this.activeDocument()
+    if (dirty === this.dirty && active?.dirty === dirty) return
+    this.dirty = dirty
     if (active) active.dirty = dirty
     this.renderDocuments()
-    this.updateHeader()
+    this.view.setState(active, dirty)
   }
 
   private updateHeader(markdown = this.currentMarkdown()): void {
     this.view.setHeader(this.activeDocument(), this.dirty, markdown)
     this.view.elements.source.readOnly = this.isReadOnly()
+    this.longSource.readOnly = this.isReadOnly()
     this.editor?.setReadOnly(this.isReadOnly())
+    this.view.elements.documentName.disabled = this.isReadOnly()
+    if (this.reading.locked) this.view.elements.documentState.textContent = copyFor(this.language).locked
+    requestAnimationFrame(() => this.reading.progress())
   }
 
   private renderDocuments(): void {
@@ -373,6 +536,12 @@ export class WorkspaceController {
   private setLanguage(language: Language): void {
     this.language = language
     this.view.setLanguage(language)
+    this.reading.setLanguage(language)
+    this.actions.setLanguage(language)
+    this.folder.setLanguage(language)
+    this.reference.setLanguage(language)
+    this.external.setLanguage(language)
+    this.writing?.setLanguage(language)
     this.renderDocuments()
     this.updateHeader()
     this.updatePlaceholder()
@@ -387,18 +556,21 @@ export class WorkspaceController {
 
   private setMode(mode: EditorMode): void {
     if (mode === this.mode) return
-    const element = this.view.elements
+    this.writing?.hide()
     const anchor = this.captureModeAnchor()
+    if (this.editTimer !== undefined) this.flushEdit()
     if (mode === 'markdown') {
       this.tableTools?.hide()
       this.imageTools?.hide()
-      const serialized = makeMarkdownImagePathsPortable(this.editor?.markdown() ?? '', this.activeDocument()?.path)
-      element.source.value = this.markdownBuffer.forSourceMode(this.activeId, serialized)
+      const text = this.currentMarkdown()
       this.view.setMode('markdown')
-      this.updateLineNumbers()
+      this.loadSource(text)
     } else {
       const path = this.activeDocument()?.path
-      this.replaceEditorMarkdown(resolveMarkdownImagePaths(element.source.value, path), path)
+      const text = this.currentMarkdown()
+      if (this.activeId) this.markdownBuffer.updateFromSource(this.activeId, text)
+      this.longSource.hide()
+      this.replaceEditorMarkdown(resolveMarkdownImagePaths(text, path))
       this.view.setMode('preview')
     }
     this.mode = mode
@@ -413,14 +585,17 @@ export class WorkspaceController {
   }
 
   private captureModeAnchor(): RelativeViewAnchor {
+    this.flushPendingInput()
     const { editor, source } = this.view.elements
     if (this.mode === 'markdown') {
+      const long = getLongSource()
+      const viewport = long?.scrollDOM ?? source
       return captureRelativeViewAnchor({
-        cursorOffset: source.selectionStart,
-        contentLength: source.value.length,
-        scrollTop: source.scrollTop,
-        scrollHeight: source.scrollHeight,
-        viewportHeight: source.clientHeight
+        cursorOffset: long?.selectionStart ?? source.selectionStart,
+        contentLength: long?.length ?? source.value.length,
+        scrollTop: viewport.scrollTop,
+        scrollHeight: viewport.scrollHeight,
+        viewportHeight: viewport.clientHeight
       })
     }
     return captureRelativeViewAnchor({
@@ -433,8 +608,10 @@ export class WorkspaceController {
   }
 
   private restoreModeAnchor(mode: EditorMode, anchor: RelativeViewAnchor, focus = true): void {
-    const { editor, source, sourceLineNumbers, sourceSearchHighlights } = this.view.elements
+    const { editor, source } = this.view.elements
     if (mode === 'markdown') {
+      const long = getLongSource()
+      if (long) return long.restore(Math.round(anchor.cursorRatio * long.length), anchor.scrollRatio, focus)
       const position = restoreRelativeViewAnchor(anchor, {
         contentLength: source.value.length,
         scrollHeight: source.scrollHeight,
@@ -443,8 +620,7 @@ export class WorkspaceController {
       source.setSelectionRange(position.cursorOffset, position.cursorOffset)
       if (focus) source.focus({ preventScroll: true })
       source.scrollTop = position.scrollTop
-      sourceLineNumbers.scrollTop = position.scrollTop
-      sourceSearchHighlights.style.transform = `translateY(${-position.scrollTop}px)`
+      this.gutter.syncScroll()
       return
     }
     const position = restoreRelativeViewAnchor(anchor, {
@@ -459,7 +635,7 @@ export class WorkspaceController {
   private setSidebarView(view: SidebarView): void {
     this.sidebarView = view
     this.view.setSidebarView(view)
-    if (view === 'outline') this.outline?.setContent(this.currentMarkdown())
+    if (view === 'outline') this.outline?.setContent(this.currentMarkdown(), this.activeId)
   }
 
   private toggleSidebar(): void {
@@ -562,16 +738,105 @@ export class WorkspaceController {
   }
 
   private async save(): Promise<void> {
-    if (!this.isReadOnly() && this.activeId && await this.api.saveFile(this.activeId, this.currentMarkdown())) {
-      this.cleanMarkdown.set(this.activeId, this.currentMarkdown())
-      this.setDirty(false)
-    }
+    if (!this.activeDocument()?.readOnly && this.activeId) await this.api.saveFile(this.activeId, this.currentMarkdown())
   }
 
   private async saveAs(): Promise<void> {
-    if (!this.isReadOnly() && this.activeId && await this.api.saveFileAs(this.activeId, this.currentMarkdown())) {
-      this.cleanMarkdown.set(this.activeId, this.currentMarkdown())
-      this.setDirty(false)
+    if (!this.activeDocument()?.readOnly && this.activeId) await this.api.saveFileAs(this.activeId, this.currentMarkdown())
+  }
+
+  private async performAction(kind: DocumentAction): Promise<void> {
+    this.reading.hide()
+    if (kind === 'split') return this.reference.toggle()
+    if (kind === 'folder') {
+      if (await this.folder.choose()) {
+        if (this.sidebarHidden) this.toggleSidebar()
+        this.setSidebarView('documents')
+      }
+      return
+    }
+    if (kind === 'save') return this.save()
+    if (kind === 'saveAs') return this.saveAs()
+    if (kind === 'saveAll') { await this.api.saveAll(this.snapshot()); return }
+    if (kind === 'pdf') return this.exportPdf()
+    const mode = this.mode
+    const id = this.activeId
+    const text = actionText[this.language]
+    if (kind !== 'bundle') this.setMode('preview')
+    try {
+      const result = await this.api.shareDocument(kind, this.snapshot())
+      if (result === 'success') this.view.showToast(kind === 'rich-text' ? text.copied : text.saved)
+      if (result === 'failed') this.view.showToast(text.failed)
+    } finally {
+      if (id === this.activeId && this.mode === 'preview') this.setMode(mode)
+    }
+  }
+
+  private recordVisit(): void {
+    if (!this.activeId || this.navigation) return
+    this.past.push({ id: this.activeId, anchor: this.captureModeAnchor() })
+    if (this.past.length > 100) this.past.shift()
+    this.future.length = 0
+    this.actions.updateHistory(true, false)
+  }
+
+  private async travel(forward: boolean): Promise<void> {
+    if (!this.activeId || this.navigation) return
+    const stack = forward ? this.future : this.past
+    let visit = stack.pop()
+    while (visit && !this.documents.some(doc => doc.id === visit!.id)) visit = stack.pop()
+    if (!visit) { this.actions.updateHistory(!!this.past.length, !!this.future.length); return }
+    const previous = { id: this.activeId, anchor: this.captureModeAnchor() }
+    const step = this.navigation = { visit, previous, forward }
+    if (this.activeId === visit.id) return this.finishNavigation()
+    // Renderer notifications and invoke replies use independent IPC paths.
+    // Apply the visit exactly when the destination has replaced the editor.
+    if (!await this.api.activateDocument(visit.id, this.snapshot()) && this.navigation === step) {
+      this.navigation = undefined
+      this.actions.updateHistory(!!this.past.length, !!this.future.length)
+    }
+  }
+
+  private finishNavigation(): void {
+    if (!this.navigation) return
+    const { visit, previous, forward } = this.navigation
+    this.navigation = undefined
+    const history = forward ? this.past : this.future
+    history.push(previous)
+    this.restoreModeAnchor(this.mode, visit.anchor)
+    this.actions.updateHistory(!!this.past.length, !!this.future.length)
+  }
+
+  private async followLink(href: string): Promise<void> {
+    if (/^https?:\/\//iu.test(href)) return this.api.openExternal(href)
+    const same = this.activeId
+    const result = await this.api.openDocumentLink(href, this.snapshot())
+    if (!result) return this.view.showToast(actionText[this.language].missing)
+    if (!result.anchor) return
+    if (this.activeId !== result.id) {
+      if (same === this.activeId) this.pendingLink = result
+      return
+    }
+    if (same === result.id) this.recordVisit()
+    this.followAnchor(result.anchor)
+  }
+
+  private followAnchor(anchor: string): void {
+    const slug = (text: string) => text.normalize('NFKC').toLowerCase().trim().replace(/[^\p{L}\p{N}_\s-]/gu, '').replace(/\s+/gu, '-')
+    const headings = extractOutline(this.currentMarkdown())
+    const heading = headings.find(h => slug(h.text) === slug(anchor))
+    if (!heading) return this.view.showToast(actionText[this.language].missing)
+    this.goToHeading(heading)
+  }
+
+  private async exportPdf(): Promise<void> {
+    const mode = this.mode
+    const id = this.activeId
+    this.setMode('preview')
+    try {
+      if (await this.api.exportPDF()) this.view.showToast(copyFor(this.language).pdfSaved)
+    } finally {
+      if (id === this.activeId && this.mode === 'preview') this.setMode(mode)
     }
   }
 
@@ -582,7 +847,7 @@ export class WorkspaceController {
     if (action === 'quick-open') void this.palette?.show()
     else if (action === 'search') this.search?.show()
     else if (action === 'save') void this.save()
-    else if (action === 'formula') this.editor?.showMath()
+    else if (action === 'formula' && !this.isReadOnly()) this.editor?.showMath()
   }
 
   private goToHeading(heading: OutlineHeading): void {
@@ -590,22 +855,29 @@ export class WorkspaceController {
       this.editor?.focusHeading(heading.index)
       return
     }
-    const source = this.view.elements.source
+    const source = getLongSource() ?? this.view.elements.source
     const end = source.value.indexOf('\n', heading.offset)
     source.focus()
+    if (source instanceof LongSource) return source.reveal(heading.offset, end < 0 ? source.length : end)
     source.setSelectionRange(heading.offset, end < 0 ? source.value.length : end)
+    this.gutter.reveal(heading.line - 1)
   }
 
-  private goToIssue(issue: QualityIssue): void {
+  private goToIssue(issue: Pick<QualityIssue, 'line' | 'column'>): void {
+    this.recordVisit()
+    const id = this.activeId
     this.setMode('markdown')
     requestAnimationFrame(() => {
-      const source = this.view.elements.source
+      if (this.activeId !== id || this.mode !== 'markdown') return
+      const source = getLongSource() ?? this.view.elements.source
       const lines = source.value.split('\n')
       const offset = lines.slice(0, Math.max(0, issue.line - 1)).reduce((total, line) => total + line.length + 1, 0)
       const start = Math.min(source.value.length, offset + Math.max(0, issue.column - 1))
       const end = Math.min(source.value.length, offset + (lines[issue.line - 1]?.length ?? 0))
       source.focus()
+      if (source instanceof LongSource) return source.reveal(start, Math.max(start, end))
       source.setSelectionRange(start, Math.max(start, end))
+      this.gutter.reveal(issue.line - 1)
     })
   }
 
@@ -614,29 +886,7 @@ export class WorkspaceController {
   }
 
   private updateLineNumbers(): void {
-    window.cancelAnimationFrame(this.lineNumberFrame)
-    this.lineNumberFrame = window.requestAnimationFrame(() => {
-      const { source, sourceLineNumbers: numbers, sourceMirror: mirror, sourceSearchHighlights } = this.view.elements
-      sourceSearchHighlights.style.width = `${source.clientWidth}px`
-      const style = getComputedStyle(source)
-      const horizontalPadding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
-      mirror.style.width = `${Math.max(40, source.clientWidth - horizontalPadding)}px`
-      const rows = source.value.split('\n').map((line) => {
-        const row = document.createElement('div')
-        row.className = 'source-line-measure'
-        row.textContent = line || '\u200b'
-        return row
-      })
-      mirror.replaceChildren(...rows)
-      const lineHeight = Number.parseFloat(style.lineHeight)
-      numbers.replaceChildren(...rows.map((row, index) => {
-        const number = document.createElement('span')
-        number.textContent = String(index + 1)
-        number.style.height = `${Math.max(lineHeight, row.getBoundingClientRect().height)}px`
-        return number
-      }))
-      numbers.scrollTop = source.scrollTop
-    })
+    this.gutter.update()
   }
 
   private handlePaste(event: ClipboardEvent): void {
@@ -679,7 +929,8 @@ export class WorkspaceController {
   }
 
   private async saveImages(files: File[]): Promise<void> {
-    if (!this.activeId || files.length === 0) return
+    const id = this.activeId
+    if (!id || this.isReadOnly() || files.length === 0) return
     const inputs: ImageAssetInput[] = await Promise.all(files.map(async (file, index) => {
       let width: number | undefined
       let height: number | undefined
@@ -691,7 +942,9 @@ export class WorkspaceController {
       } catch { /* dimensions remain optional */ }
       return { name: file.name || `clipboard-image-${index + 1}.png`, type: file.type || 'image/png', data: await file.arrayBuffer(), width, height }
     }))
-    const results = await this.api.saveImageAssets(this.activeId, inputs, this.snapshot())
+    if (id !== this.activeId) return
+    const results = await this.api.saveImageAssets(id, inputs, this.snapshot())
+    if (id !== this.activeId) return
     const copy = copyFor(this.language)
     if (results.length === 0) {
       this.view.showToast(copy.imageCancelled)
@@ -717,8 +970,13 @@ export class WorkspaceController {
   }
 
   private insertIntoSource(markdown: string): void {
-    const source = this.view.elements.source
+    const source = getLongSource() ?? this.view.elements.source
     const prefix = source.selectionStart > 0 && source.value[source.selectionStart - 1] !== '\n' ? '\n' : ''
+    if (source instanceof LongSource) {
+      source.replace(source.selectionStart, source.selectionEnd, prefix + markdown)
+      source.focus()
+      return
+    }
     source.setRangeText(`${prefix}${markdown}`, source.selectionStart, source.selectionEnd, 'end')
     source.dispatchEvent(new Event('input', { bubbles: true }))
     source.focus()

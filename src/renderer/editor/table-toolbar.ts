@@ -1,16 +1,19 @@
-import type { Command } from '@milkdown/kit/prose/state'
+import { TextSelection, type Command } from '@milkdown/kit/prose/state'
 import {
   TableMap,
   addColumnAfter,
   addRowAfter,
   deleteColumn,
   deleteRow,
+  goToNextCell,
+  isInTable,
   moveTableColumn,
   moveTableRow,
   setCellAttr
 } from '@milkdown/kit/prose/tables'
 import type { Language } from '../../preload/index'
 import { getActiveEditorView } from './editor-access'
+import { placeEditingTools } from './floating-tools'
 
 const tableText = {
   'zh-CN': {
@@ -57,6 +60,7 @@ const buttonSpecs: ButtonSpec[] = [
 ]
 
 export class TableToolbar {
+  private point?: { x: number; y: number }
   private container: HTMLDivElement
   private currentTable: HTMLTableElement | null = null
   private currentCell: HTMLTableCellElement | null = null
@@ -90,13 +94,43 @@ export class TableToolbar {
     this.setLanguage(language)
 
     for (const eventName of ['click', 'keyup', 'mouseup']) {
-      this.editorRoot.addEventListener(eventName, () => window.setTimeout(() => this.update(), 0))
+      this.editorRoot.addEventListener(eventName, (event) => {
+        if (event.target instanceof HTMLImageElement || (event as KeyboardEvent).key === 'Escape') return
+        if ((event as MouseEvent).button === 2) return
+        window.setTimeout(() => this.update(), 0)
+      })
     }
-    this.editorRoot.addEventListener('scroll', () => this.position(), { passive: true })
-    window.addEventListener('resize', () => this.position())
+    this.editorRoot.addEventListener('contextmenu', (event) => {
+      const view = getActiveEditorView()
+      const cell = (event.target as HTMLElement).closest<HTMLTableCellElement>('td,th')
+      if (!view?.editable || !cell) return
+      event.preventDefault()
+      const pos = view.posAtDOM(cell, 0)
+      if (pos < 0) return
+      view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))))
+      view.focus()
+      this.point = { x: event.clientX, y: event.clientY }
+      this.update()
+    })
+    this.editorRoot.addEventListener('keydown', (event) => {
+      if (event.isComposing || event.defaultPrevented) return
+      if (event.key === 'Escape') { this.hide(); return }
+      const view = getActiveEditorView()
+      if (!view?.editable || !isInTable(view.state)) return
+      if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        // Keep native GFM navigation, extending the last cell into a fresh row.
+        if (event.shiftKey || goToNextCell(1)(view.state)) return
+        if (!addRowAfter(view.state, view.dispatch)) return
+        goToNextCell(1)(view.state, view.dispatch)
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }, true)
+    this.editorRoot.addEventListener('scroll', () => this.point ? this.hide() : this.position(), { passive: true })
+    new ResizeObserver(() => this.position()).observe(this.editorRoot)
     document.addEventListener('mousedown', (event) => {
       const target = event.target as HTMLElement
-      if (!this.container.contains(target) && !this.editorRoot.contains(target)) this.hide()
+      if (!this.container.contains(target) && (this.point || !this.editorRoot.contains(target) || target.closest('img'))) this.hide()
     })
     document.addEventListener('focusin', (event) => {
       const target = event.target as HTMLElement
@@ -106,6 +140,7 @@ export class TableToolbar {
 
   setLanguage(language: Language): void {
     this.language = language
+    this.container.setAttribute('aria-label', language === 'en' ? 'Table tools' : language === 'zh-TW' ? '表格工具' : '表格工具')
     for (const button of this.container.querySelectorAll<HTMLButtonElement>('[data-table-action]')) {
       const action = button.dataset.tableAction as TableAction
       button.title = tableText[language][action]
@@ -114,6 +149,7 @@ export class TableToolbar {
   }
 
   hide(): void {
+    this.point = undefined
     this.container.hidden = true
     this.currentTable = null
     this.currentCell = null
@@ -121,7 +157,7 @@ export class TableToolbar {
 
   update(): void {
     const view = getActiveEditorView()
-    if (!view || !view.hasFocus()) {
+    if (!view?.editable || !view.hasFocus() || document.querySelector('.image-toolbar:not([hidden])')) {
       this.hide()
       return
     }
@@ -135,6 +171,7 @@ export class TableToolbar {
     }
     this.currentCell = cell
     this.currentTable = table
+    this.container.classList.toggle('table-context', Boolean(this.point))
     this.container.hidden = false
     this.updateMoveStates()
     this.position()
@@ -143,12 +180,9 @@ export class TableToolbar {
   private position(): void {
     if (this.container.hidden || !this.currentTable) return
     const tableRect = this.currentTable.getBoundingClientRect()
-    const toolbarRect = this.container.getBoundingClientRect()
-    const left = Math.max(12, Math.min(window.innerWidth - toolbarRect.width - 12, tableRect.left))
-    const above = tableRect.top - toolbarRect.height - 8
-    const top = above >= 82 ? above : Math.min(window.innerHeight - toolbarRect.height - 12, tableRect.top + 8)
-    this.container.style.left = `${Math.round(left)}px`
-    this.container.style.top = `${Math.round(top)}px`
+    const bounds = this.editorRoot.getBoundingClientRect()
+    if (tableRect.bottom < bounds.top || tableRect.top > bounds.bottom) { this.hide(); return }
+    placeEditingTools(this.container, this.editorRoot, this.currentTable, this.point)
   }
 
   private updateMoveStates(): void {
@@ -173,7 +207,8 @@ export class TableToolbar {
 
   private run(action: TableAction): void {
     const view = getActiveEditorView()
-    if (!view || !this.currentCell || !this.currentTable) return
+    if (!view?.editable || !this.currentCell || !this.currentTable) return
+    this.point = undefined
     const rowIndex = (this.currentCell.parentElement as HTMLTableRowElement).rowIndex
     const columnIndex = this.currentCell.cellIndex
     let command: Command | null = null
